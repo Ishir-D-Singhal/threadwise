@@ -345,6 +345,62 @@ img,svg,canvas,video{max-width:100%}
 /* hanging quote marks */
 .q{hanging-punctuation:first;text-indent:-.42em}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ================= laptop & desktop layout ================= */
+.side,.main{display:contents}
+.deskOnly{display:none}
+@media (min-width:960px){
+ :root{--rail:100px;--gut:32px}
+ .app{max-width:none;margin:0 0 0 var(--rail);padding-bottom:40px}
+ /* bottom tab bar becomes a left side menu */
+ nav{top:0;bottom:0;left:0;right:auto;width:var(--rail);padding:calc(14px + var(--top)) 10px 14px;display:block;overflow-y:auto}
+ nav div{grid-template-columns:minmax(0,1fr);gap:4px;max-width:none}
+ nav a{min-height:70px;font-size:13px;gap:4px}
+ nav a:hover{background:rgb(255 255 255/.06);color:#fff}
+ nav a[aria-current=page]{background:rgb(217 255 63/.1)}
+ .top{padding-top:calc(14px + var(--top));padding-bottom:14px}
+ .brand{font-size:21px}.brand .mk{width:32px;height:32px}
+ /* each screen: a working panel on the left, results on the right */
+ .view.on{display:grid;grid-template-columns:minmax(360px,420px) minmax(0,1fr);column-gap:32px;row-gap:24px;align-items:start;max-width:1440px;margin:0 auto;padding:28px var(--gut) 48px}
+ .side,.main{display:block;min-width:0}
+ #v-closet .side,#v-scents .side,#v-chat .side{position:sticky;top:96px}
+ .view .hero{border-radius:26px;padding:26px}
+ .view .hero h2{font-size:34px}
+ .side>*+*{margin-top:18px}
+ .main>:first-child{margin-top:0}
+ /* drop the phone gutters inside the columns */
+ .sh,.chips,.grid,.note,.qchips,.chat,#buyOut,.pad,#ask.pad{padding-left:0;padding-right:0}
+ .sh,details.guide,.today,.washBar,.shopRes,.card,.clearc{margin-left:0;margin-right:0}
+ .sh{margin-top:4px}
+ .chips{padding-bottom:6px}
+ #presets{margin:0;padding-inline:0;flex-wrap:wrap}
+ .filters{flex-wrap:wrap}
+ /* wider grids use the space */
+ .grid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px}
+ .res{margin-top:0;border-radius:26px;padding:24px}
+ .looks{grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;align-items:start}
+ .extra{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+ .buys{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+ .tripRes{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+ .shopHero{margin-top:0}
+ .today{margin-top:0}
+ .deskOnly{display:block}
+ .resEmpty{border:2px dashed var(--line);border-radius:26px;padding:56px 32px;text-align:center;color:var(--mute);font-size:17px;line-height:1.5}
+ .resEmpty b{display:block;font:800 24px/1.2 Syne,sans-serif;color:var(--ink);margin-bottom:6px}
+ #results:not([hidden])+.resEmpty{display:none}
+ /* chat: conversation fills the right, typing box sticks to the bottom */
+ #v-chat .main{display:flex;flex-direction:column;min-height:calc(100svh - 150px)}
+ .chat{flex:1;padding-top:0}
+ .msg{max-width:72%}
+ .composer{bottom:0;padding:12px 0 16px;border-top:0}
+ /* settings: keys on the left, tips on the right */
+ #v-settings.on{grid-template-columns:minmax(0,760px) minmax(0,1fr)}
+ .card{margin-top:0}
+ .sheetIn{max-width:640px}
+ .syncBanner{top:68px}
+}
+@media (min-width:1600px){.view.on{grid-template-columns:440px minmax(0,1fr)}}
+@media (max-width:400px){.brand{font-size:16px;gap:6px}.brand .mk{width:26px;height:26px}}
 [hidden]{display:none!important}
 .topR{display:flex;gap:8px;align-items:center}
 .avatar{position:relative;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--acc)!important;color:#1d0b18!important;font-weight:800;font-family:Syne,sans-serif;font-size:17px}
@@ -453,6 +509,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
  <div class="syncBanner" id="syncBanner" hidden><span>Your closet was changed on another device.</span><button type="button" id="syncRefresh">Refresh</button></div>
 
  <section class="view" id="v-closet">
+ <div class="side">
   <div class="hero">
    <h2>Your closet</h2>
    <p>Snap each piece of clothing on a bed or the floor, one at a time. The stylist names it and saves it.</p>
@@ -476,15 +533,19 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    <div class="status" id="upStatus" aria-live="polite"></div>
    <div class="bar" id="upBar" hidden><i></i></div>
   </div>
+ </div>
+ <div class="main">
   <div class="sh"><h3>Wardrobe</h3><p id="count">Nothing here yet.</p></div>
   <div class="chips filters" id="filters"></div>
   <div class="grid" id="grid"></div>
   <p class="note" id="saveNote"></p>
   <div class="washBar" id="washBar" hidden></div>
   <details class="guide" id="statsBox"><summary>What I wore</summary><div id="stats"></div></details>
+ </div>
  </section>
 
  <section class="view" id="v-style">
+ <div class="side">
   <div class="hero">
    <h2>Where are you going?</h2>
    <p>Pick one or type it in. Add details like the place and time for a better pick.</p>
@@ -513,11 +574,14 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    <button type="button" class="surprise" id="surpriseBtn">Surprise me</button>
    <div class="status" id="askStatus" aria-live="polite"></div>
   </form>
+ </div>
+ <div class="main">
   <div class="res" id="results" hidden>
    <div class="verdict" id="verdict"></div>
    <div class="looks" id="looks"></div>
    <div class="extra" id="extra"></div>
   </div>
+  <div class="resEmpty deskOnly"><b>Your looks show up here.</b> Pick where you're going on the left, then tap Style me.</div>
   <details class="guide" id="savedBox"><summary>Saved looks <span id="savedN"></span></summary><div id="savedList"></div></details>
   <details class="guide trip" id="tripBox"><summary>Packing for a trip?</summary>
    <form id="tripForm">
@@ -533,6 +597,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    <div id="tripOut"></div>
   </details>
   <details class="guide"><summary>What do the style names mean?</summary><div id="styleGuide"></div></details>
+ </div>
  </section>
 
  <section class="view" id="v-buy">
@@ -542,7 +607,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    <button type="button" class="plum" id="buyBtn">Plan my next buys</button>
    <div class="status" id="buyStatus" aria-live="polite"></div>
   </div>
-  <div id="buyOut"><div class="empty">Add your clothes first, then tap the button above.</div></div>
+  <div id="buyOut"><div class="empty">Add your clothes first, then tap <b>Plan my next buys</b>.</div></div>
   <div class="hero shopHero">
    <h2>Thinking of buying something?</h2>
    <p>Snap it in the shop, or add a screenshot from a website. I'll tell you if it's worth it and what it goes with in your closet.</p>
@@ -559,6 +624,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
  </section>
 
  <section class="view" id="v-scents">
+ <div class="side">
   <div class="hero">
    <h2>Your scents</h2>
    <p>Snap a perfume or cologne bottle. The stylist reads the label, checks a couple of details with you, looks it up online and saves what it smells like and when to wear it.</p>
@@ -579,16 +645,22 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
     <div class="sidesRow"><button type="submit" class="go" id="scGo">Look it up and save</button><button type="button" class="sidesCancel" id="scCancel">Cancel</button></div>
    </form>
   </div>
+ </div>
+ <div class="main">
   <div class="sh"><h3>Collection</h3><p id="scCount">No scents yet.</p></div>
   <div class="grid" id="scGrid"></div>
+ </div>
  </section>
 
  <section class="view" id="v-chat">
+ <div class="side">
   <div class="hero">
    <h2>Ask your stylist</h2>
    <p>Ask anything about your clothes, your scents or what to wear. Add a photo of yourself and it'll tell you how you look and what to change.</p>
    <div class="two"><button type="button" class="big a" id="rateBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Rate my outfit</button><button type="button" class="big b" id="groomBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 16 20 4M16 16 4 4"/></svg> Haircut &amp; beard ideas</button></div>
   </div>
+ </div>
+ <div class="main">
   <div class="chat" id="chatLog" aria-live="polite"></div>
   <div class="chips qchips" id="chatChips"></div>
   <form class="composer" id="chatForm">
@@ -601,6 +673,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    </div>
   </form>
   <button type="button" class="ghost clearc" id="chatClear">Clear chat</button>
+ </div>
  </section>
 
  <section class="view" id="v-settings">
@@ -1308,7 +1381,7 @@ const scTitle=s=>[s.brand,s.name].filter(Boolean).join(' ');
 function renderScents(){
  $('#scCount').textContent=SC.length?`${SC.length} scent${SC.length>1?'s':''}`:'No scents yet.';
  $('#scGrid').innerHTML=SC.length?SC.map(s=>`<button type="button" class="item scard" data-sc="${esc(s.id)}"><div class="thumb">${s.img?`<img src="${esc(s.img)}" alt="">`:`<span class="bottle">${esc((s.brand||s.name||'?').charAt(0).toUpperCase())}</span>`}</div><span class="meta"><b>${esc(s.name||'Unnamed scent')}</b><span>${esc(s.brand||'')}${s.ref&&s.ref.family?' · '+esc(s.ref.family):''}</span></span></button>`).join('')
- :'<div class="empty">Snap your first bottle above.</div>';
+ :'<div class="empty">Snap your first bottle to start your collection.</div>';
 }
 $('#scGrid').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b)openScent(b.dataset.sc)});
 const SC_ID_PROMPT=`This photo shows a perfume, cologne or body spray (the bottle or its box). Read the label carefully. Return ONLY JSON: {"brand":"the company, e.g. Dior; empty if you can't tell","name":"the fragrance name without the brand, e.g. Sauvage; empty if you can't tell","concentration":"one of EDT|EDP|Parfum|Elixir|Cologne|Body spray|unknown","confidence":"high|medium|low","box":[x0,y0,x1,y1] tight box around the bottle as fractions 0-1 of the photo}`;
