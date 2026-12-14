@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Closet stylist</title>
+<meta name="claude:search" content="A menswear AI stylist for guys who don't know how to style themselves: photograph your clothes, name an occasion, and it picks the best outfit from your own wardrobe in plain words. Each look gets a simple style label like Classic, Clean basics or Street, plus easy tips, and a planner ranks what to buy next. Dark plum and blush look, like a digital closet or outfit planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#140910);--ink:light-dark(#1d0b18,#f7e9ef);--mute:light-dark(#6d5565,#bfa3b2);
+--plum:#2b0d24;--blush:light-dark(#f8dfe8,#2a1523);--line:light-dark(#ecd3dd,#3a2232);
+--acc:#d9ff3f;--card:light-dark(#fff,#1d0f19);--err:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Syne,Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:44px;border-radius:999px;border:0;padding:0 20px;font-weight:600}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--plum);color:#fbeef3;padding:34px 0 40px}
+header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+header p{color:#d9b9c8;max-width:60ch;margin:10px 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:26px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.panel{background:#3a1532;border-radius:22px;padding:22px}
+.panel h2{font-size:22px;margin-bottom:12px;color:#fff}
+label{display:block;font-size:14px;color:#e6c6d5;margin:14px 0 6px}
+textarea,input[type=text],select{width:100%;border-radius:14px;border:1px solid #5b2a4e;background:#21091b;color:#fff;padding:12px 14px}
+textarea{min-height:84px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:transparent;border:1px solid #6b3a5e;color:#f3dbe6;min-height:38px;padding:0 14px;font-weight:500;font-size:14px}
+.chip[aria-pressed=true]{background:var(--acc);color:#1d0b18;border-color:var(--acc)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.go{background:var(--acc);color:#1d0b18;width:100%;margin-top:18px;font-size:17px;min-height:52px}
+.go:disabled{opacity:.5;cursor:not-allowed}
+.drop{border:2px dashed #7a4669;border-radius:22px;padding:26px 20px;text-align:center;color:#f3dbe6;background:#3a1532;cursor:pointer;display:block}
+.drop.over{border-color:var(--acc);background:#4a1c40}
+.drop strong{display:block;font-family:Syne,sans-serif;font-size:24px;color:#fff;margin-bottom:4px}
+.drop small{color:#d1aebf}
+.ghost{background:transparent;color:#f3dbe6;border:1px solid #6b3a5e;margin-top:12px}
+.status{margin-top:12px;font-size:14px;color:#e6c6d5;min-height:22px}
+.bar{height:6px;background:#21091b;border-radius:9px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+section{padding:36px 0}
+.sh{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sh h2{font-size:clamp(26px,4vw,36px)}
+.sh p{margin:4px 0 0;color:var(--mute)}
+.filters .chip{color:var(--ink);border-color:var(--line)}
+.filters .chip[aria-pressed=true]{background:var(--plum);color:#fff;border-color:var(--plum)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative}
+.thumb{aspect-ratio:1;background:var(--blush);display:grid;place-items:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.sw{width:62%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.item .meta{padding:10px 12px 12px}
+.item b{display:block;font-size:14px;line-height:1.3}
+.item span{font-size:13px;color:var(--mute)}
+.x{position:absolute;top:8px;right:8px;min-height:32px;width:32px;padding:0;background:rgba(29,11,24,.75);color:#fff;font-size:18px;line-height:1}
+.empty{border:1px dashed var(--line);border-radius:18px;padding:30px;text-align:center;color:var(--mute)}
+.res{background:var(--blush)}
+.verdict{font-family:Syne,sans-serif;font-size:clamp(24px,3.4vw,34px);font-weight:700;margin-bottom:22px;max-width:30ch;line-height:1.1}
+.looks{display:grid;gap:18px}
+.look{background:var(--card);border-radius:24px;padding:22px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px}
+@media(max-width:820px){.look{grid-template-columns:minmax(0,1fr)}}
+.look.best{box-shadow:0 0 0 3px var(--plum)}
+.tag{display:inline-block;background:var(--plum);color:var(--acc);font-weight:600;border-radius:999px;padding:4px 14px;font-size:14px}
+.rank{font-size:13px;color:var(--mute);margin-left:8px}
+.look h3{font-size:26px;margin:12px 0 4px}
+.snote{color:var(--mute);font-size:14px;margin:0 0 12px}
+.pieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.piece .thumb{border-radius:14px}
+.piece b{display:block;font-size:13px;line-height:1.3;margin-top:6px}
+.piece span{font-size:13px;color:var(--mute)}
+.look h4{font-size:14px;margin:14px 0 4px;font-family:Inter,sans-serif}
+.look h4:first-child{margin-top:0}
+.look p{margin:0}
+.look ul{margin:4px 0 0;padding-left:18px}
+.score{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600;font-size:14px}
+.score .bar{flex:1;background:var(--blush);margin:0}
+.score .bar i{background:var(--plum)}
+:root[data-theme=dark] .score .bar i{background:var(--acc)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .score .bar i{background:var(--acc)}}
+.extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:700px){.extra{grid-template-columns:minmax(0,1fr)}}
+.extra div{background:var(--card);border-radius:20px;padding:18px}
+.extra h4{margin:0 0 6px;font-size:15px}
+.extra p{margin:0}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.err{color:var(--err)}
+.hint{font-size:14px;color:#d9b9c8;margin:8px 0 0}
+.plum{background:var(--plum);color:#fff}
+:root[data-theme=dark] .plum{background:var(--acc);color:#1d0b18}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .plum{background:var(--acc);color:#1d0b18}}
+.buy{background:var(--blush)}
+.buys{display:grid;gap:12px}
+.buyi{background:var(--card);border-radius:20px;padding:18px 20px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:16px;align-items:start}
+.buyi .n{font-family:Syne,sans-serif;font-size:30px;font-weight:800;line-height:1;width:52px;height:52px;border-radius:50%;background:var(--plum);color:var(--acc);display:grid;place-items:center}
+.buyi h3{font-size:21px;margin:2px 0 6px}
+.buyi p{margin:0 0 6px}
+.buyi .meta2{font-size:14px;color:var(--mute)}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.guide div{border:1px solid var(--line);border-radius:18px;padding:16px}
+.guide b{font-family:Syne,sans-serif;font-size:19px}
+.guide p{margin:4px 0}
+.guide span{font-size:13px;color:var(--mute)}
+footer{padding:24px 0 40px;color:var(--mute);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.sidesBtn{width:100%;margin-top:10px;background:transparent;color:#f3dbe6;border:1px dashed #7a4669;min-height:48px}
+.sides{margin-top:12px;background:#3a1532;border-radius:20px;padding:14px;color:#f3dbe6}
+.sides p{margin:0 0 10px;font-size:14px;color:#e6c6d5}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot{aspect-ratio:3/4;border:2px dashed #7a4669;border-radius:14px;display:flex;align-items:flex-end;justify-content:center;padding:6px;margin:0;cursor:pointer;background:#21091b center/cover no-repeat;font-size:13px;font-weight:600;color:#fff;text-align:center}
+.slot.has{border-style:solid;border-color:var(--acc)}
+.slot span{background:rgba(29,11,24,.8);border-radius:999px;padding:2px 8px}
+.sidesRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:12px}
+.sidesRow button{margin:0;width:100%}
+.sidesCancel{background:transparent;border:1px solid #6b3a5e;color:#f3dbe6}
+.flip{position:absolute;left:8px;top:8px;min-height:34px;padding:0 12px;font-size:13px;background:rgba(29,11,24,.8);color:#fff}
+.surprise{width:100%;margin-top:10px;min-height:50px;background:transparent;color:#fff;border:2px solid var(--acc)}
+.item .meta{display:block;width:100%;text-align:left;background:none;border:0;border-radius:0;font:inherit;font-weight:400;color:inherit;cursor:pointer;min-height:0}
+.edl{display:block;font-style:normal;font-size:12px;color:var(--mute);text-decoration:underline;margin-top:2px}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(20,6,16,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.sheet[hidden]{display:none}
+.sheetIn{background:var(--card);color:var(--ink);width:100%;max-width:520px;max-height:calc(100% - 12px);overflow:auto;border-radius:24px;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+@media(min-width:700px){.sheet{align-items:center}}
+.sheetIn h3{font-size:22px;margin-bottom:12px}
+.sheet label{color:var(--mute);margin:12px 0 6px;display:block;font-size:14px}
+.sheet input,.sheet select,.sheet textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);width:100%;border-radius:14px;padding:12px 14px}
+.sheet .hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+.edPic{position:relative;width:min(220px,70%);margin:0 auto}
+.edPic canvas{width:100%;aspect-ratio:1;border-radius:16px;display:block;cursor:crosshair;background:var(--blush)}
+.edColor{display:flex;gap:10px;align-items:center}
+.edSw{flex:none;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.wrapc{flex-wrap:wrap;overflow:visible;padding:8px 0 0;margin:0}
+.sheet .chip{color:var(--ink);border:1px solid var(--line);background:transparent;min-height:38px;padding:0 12px;font-size:14px;font-weight:500}
+.sheet .chip[aria-pressed=true]{background:var(--plum);color:#fff;border-color:var(--plum)}
+.sheet .chip i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.edCancel{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.edDel{background:transparent;color:var(--err);width:100%;margin-top:8px}
+.sheet .sidesRow{margin-top:18px}
+.sheet textarea{min-height:72px;resize:vertical;font:inherit}
+.item .nt{display:block;font-style:italic;margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Look good without thinking about it</h1>
+  <p>A stylist for guys. Snap your clothes, say where you're going, and it tells you exactly what to wear from what you already own, in plain words. No fashion knowledge needed.</p>
+  <div class="hero">
+   <div>
+    <label class="drop" id="drop" for="file">
+     <strong>Add clothes</strong>
+     Drop photos here or tap to choose. One item per photo works best; a flat-lay or open closet works too.
+     <br><small>JPEG, PNG or WebP · several at once is fine</small>
+    </label>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+   <button type="button" class="sidesBtn" id="sidesOpen" aria-expanded="false">Front + back of one piece</button>
+   <div class="sides" id="sides" hidden>
+    <p>Add up to 3 photos of the same piece, like the front and back of a hoodie. Got both sides in one photo? Just put it in Front.</p>
+    <div class="slots">
+     <label class="slot" for="side0"><span>Front</span></label>
+     <label class="slot" for="side1"><span>Back</span></label>
+     <label class="slot" for="side2"><span>Extra (optional)</span></label>
+    </div>
+    <input type="file" id="side0" accept="image/*" hidden><input type="file" id="side1" accept="image/*" hidden><input type="file" id="side2" accept="image/*" hidden>
+    <div class="sidesRow"><button type="button" class="go" id="sidesAdd">Add this piece</button><button type="button" class="sidesCancel" id="sidesCancel">Cancel</button></div>
+   </div>
+    <div class="status" id="upStatus" aria-live="polite"></div>
+    <div class="bar" id="upBar" hidden><i></i></div>
+    <button class="ghost" id="demo" type="button">Try it with a sample wardrobe</button>
+   </div>
+   <form class="panel" id="ask">
+    <h2>Where are you going?</h2>
+    <div class="chips" id="presets"></div>
+    <label for="occ">Occasion</label>
+    <textarea id="occ" placeholder="e.g. Dinner with my girlfriend's parents at a nice Italian place, Saturday evening"></textarea>
+    <label for="age">Your age</label>
+    <select id="age"><option value="">Pick your age (helps a lot)</option><option value="13-17">Teen (13–17)</option><option value="18-24">18–24</option><option value="25-34">25–34</option><option value="35-44">35–44</option><option value="45-54">45–54</option><option value="55+">55+</option></select>
+    <label for="season">Season</label>
+    <select id="season"><option value="">Auto</option><option>Spring</option><option>Summer</option><option>Autumn</option><option>Winter</option><option value="Hot all year (tropical)">Hot all year</option></select>
+    <p class="hint">Auto uses today's date for the northern half of the world. Pick your season if it's different where you live.</p>
+    <div class="row2">
+     <div><label for="wx">Weather</label>
+      <select id="wx"><option value="">Not sure</option><option>Hot</option><option>Warm</option><option>Mild</option><option>Cold</option><option>Freezing</option><option>Rainy</option></select></div>
+     <div><label for="vibe">Style (optional)</label>
+      <select id="vibe"><option value="">Let the stylist pick</option></select></div>
+    </div>
+    <p class="hint" id="vibeHint"></p>
+    <button class="go" id="goBtn" type="submit">Style me</button>
+   <button type="button" class="surprise" id="surpriseBtn">Surprise me</button>
+    <div class="status" id="askStatus" aria-live="polite"></div>
+   </form>
+  </div>
+ </div>
+</header>
+
+<section class="res" id="results" hidden>
+ <div class="wrap">
+  <div class="verdict" id="verdict"></div>
+  <div class="looks" id="looks"></div>
+  <div class="extra" id="extra"></div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <div class="sh">
+   <div><h2>Your wardrobe</h2><p id="count">Nothing here yet.</p></div>
+   <div class="chips filters" id="filters"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="note" id="saveNote"></p>
+ </div>
+</section>
+
+<section class="buy">
+ <div class="wrap">
+  <div class="sh">
+   <div><h2>What to buy next</h2><p>The few pieces that would make the biggest difference to your wardrobe, in order. Buy the first one first.</p></div>
+   <button type="button" class="plum" id="buyBtn">Plan my next buys</button>
+  </div>
+  <div class="status" id="buyStatus" aria-live="polite"></div>
+  <div id="buyOut"><div class="empty">Add your clothes, then tap "Plan my next buys". The stylist looks at what you have and what's missing.</div></div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <div class="sh"><div><h2>The styles, in plain words</h2><p>You'll see these names on your outfits. Here's what each one means.</p></div></div>
+  <div class="guide" id="styleGuide"></div>
+ </div>
+</section>
+
+<footer><div class="wrap">Recommendations are generated by Claude from your photos and may misread a colour or fabric: remove or re-shoot anything it got wrong.</div></footer>
+
+<div class="sheet" id="editSheet" hidden role="dialog" aria-modal="true" aria-labelledby="edTitle">
+ <div class="sheetIn">
+  <h3 id="edTitle">Edit piece</h3>
+  <div class="edPic"><canvas id="edCanvas" width="300" height="300" aria-label="Photo of the piece: tap it to pick its colour"></canvas><button type="button" class="flip" id="edFlip" hidden>Flip</button></div>
+  <p class="hint">Colour wrong? Tap the piece in the photo to pick its real colour, or choose one below.</p>
+  <label for="edName">Name</label><input type="text" id="edName" maxlength="80">
+  <label for="edColor">Colour</label>
+  <div class="edColor"><span class="edSw" id="edSw"></span><input type="text" id="edColor" maxlength="40"></div>
+  <div class="chips wrapc" id="edColors"></div>
+  <div class="row2"><div><label for="edCat">Category</label><select id="edCat"></select></div><div><label for="edType">Type</label><input type="text" id="edType" list="edTypes" maxlength="40"><datalist id="edTypes"></datalist></div></div>
+  <label for="edDesign">Print, logo or design</label><input type="text" id="edDesign" maxlength="160" placeholder="e.g. small logo on chest. Leave empty if plain">
+  <label for="edNote">Your notes</label><textarea id="edNote" maxlength="200" placeholder="Anything the stylist should know, e.g. ends just above my knees, a bit tight, my favourite"></textarea>
+  <div class="chips wrapc" id="edNoteChips"></div>
+  <div class="row2"><div><label for="edMat">Material</label><input type="text" id="edMat" maxlength="40"></div><div><label for="edFit">Fit</label><input type="text" id="edFit" maxlength="40"></div></div>
+  <label for="edForm">How dressy is it?</label><select id="edForm"></select>
+  <label>Styles it fits</label><div class="chips wrapc" id="edStyles"></div>
+  <label>Seasons it suits</label><div class="chips wrapc" id="edSeasons"></div>
+  <div class="sidesRow"><button type="button" class="go" id="edSave">Save</button><button type="button" class="edCancel" id="edCancel">Cancel</button></div>
+  <button type="button" class="edDel" id="edDel">Remove this piece</button>
+ </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=['top','bottom','dress','suit','outerwear','shoes','bag','accessory'];
+const TYPES={
+top:['T-shirt','Long-sleeve tee','Polo shirt','Henley','Oxford shirt','Dress shirt','Flannel shirt','Overshirt','Camp-collar shirt','Linen shirt','Denim shirt','Quarter-zip','Crewneck sweater','V-neck sweater','Turtleneck','Cardigan','Knit polo','Rugby shirt','Hoodie','Zip hoodie','Sweatshirt','Tank top','Jersey'],
+bottom:['Jeans','Chinos','Dress trousers','Pleated trousers','Cargo pants','Joggers','Sweatpants','Track pants','Linen trousers','Corduroy pants','Shorts','Cargo shorts','Swim shorts'],
+suit:['Suit','Tuxedo','Waistcoat'],
+dress:['Kurta','Sherwani','Thobe'],
+outerwear:['Blazer','Sport coat','Bomber jacket','Denim jacket','Leather jacket','Suede jacket','Harrington jacket','Varsity jacket','Shacket','Chore jacket','Field jacket','Windbreaker','Puffer jacket','Gilet','Parka','Overcoat','Trench coat','Peacoat','Fleece'],
+shoes:['Sneakers','Running shoes','Basketball shoes','Loafers','Derby shoes','Oxford shoes','Brogues','Boat shoes','Chelsea boots','Chukka boots','Work boots','Hiking boots','Sandals','Slides','Espadrilles'],
+bag:['Backpack','Tote bag','Crossbody bag','Duffel bag','Messenger bag'],
+accessory:['Watch','Belt','Cap','Beanie','Bucket hat','Sunglasses','Glasses','Chain','Bracelet','Ring','Scarf','Tie','Bow tie','Pocket square','Socks','Gloves']};
+const TYPE_LIST=Object.entries(TYPES).map(([c,l])=>c+': '+l.join(', ')).join('\n');
+const STYLES=[
+['Classic','Collared shirts, knit sweaters, trousers, loafers. Looks expensive and grown-up.','old money'],
+['Clean basics','Plain tees, neutral colours, no logos, good fit. Simple and hard to get wrong.','minimalist'],
+['Smart casual','A step above jeans and a tee: chinos, polos, shirts, clean sneakers.',''],
+['Street','Hoodies, relaxed fits, graphic tees, sneakers. Cool and laid-back.','streetwear'],
+['Sharp formal','Suit or blazer, shirt, dress shoes. For when you must look your best.','business formal'],
+['Sporty','Track pants, joggers, performance tees, runners. Comfortable and active.','athleisure'],
+['Rugged outdoor','Jackets, boots, cargo pants, earthy colours. Practical and tough.','workwear / gorpcore']];
+const STYLE_NAMES=STYLES.map(s=>s[0]);
+const STYLE_LIST=STYLES.map(([n,d])=>`${n} (${d})`).join('; ');
+const PRESETS=['First date','Job interview','Office day','Wedding guest','Party night','Hanging out','Gym','Travel day','Family dinner','College','Beach','Funeral'];
+const SAMPLE=[
+['Cream cable-knit wool sweater','top','#efe6d2',4],['White oxford button-down shirt','top','#f7f7f2',4],['Black heavyweight boxy tee','top','#151515',2],['Grey melange hoodie','top','#9a9a9a',1],
+['Navy pleated wool trousers','bottom','#1f2a44',4],['Light-wash wide-leg jeans','bottom','#a8bfd8',2],['Black cargo pants','bottom','#232323',1],['Beige chinos','bottom','#cdb892',3],
+['Camel wool overcoat','outerwear','#b38654',4],['Vintage black leather jacket','outerwear','#1b1b1b',3],['Olive bomber jacket','outerwear','#5b5f3a',2],
+['Brown suede penny loafers','shoes','#6b4428',4],['White leather low sneakers','shoes','#f2f2f2',2],['Black chunky running sneakers','shoes','#222',1],
+['Gold-tone minimalist watch','accessory','#c9a54a',4],['Black leather belt','accessory','#1a1a1a',3]];
+
+let items=[],filter='all',sample=null,db=null,uid=null,canImg=false,occPreset='';
+
+/* ---------- storage ---------- */
+const LS='closet-items-v1';
+const lsLoad=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}};
+const lsSave=()=>{try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){$('#saveNote').textContent='Your browser is out of space for photos; some items may not be remembered.'}};
+async function persist(it){lsSave();if(db&&uid&&!it.sample){try{await db.doc('data/users/'+uid+'/'+it.id).set(it)}catch(e){}}}
+async function unpersist(it){lsSave();if(db&&uid){try{await db.doc('data/users/'+uid+'/'+it.id).delete()}catch(e){}}}
+
+/* ---------- render ---------- */
+const swatch=c=>`<div class="sw" style="background:${/^#[0-9a-f]{3,8}$/i.test(c||'')?c:'#bbb'}"></div>`;
+const thumb=(it,src)=>{src=src||it.img;return `<div class="thumb">${src?`<img src="${esc(src)}" alt="">`:swatch(it.hex)}</div>`};
+const sideIdx={},sideOf=it=>(it.imgs&&it.imgs[sideIdx[it.id]||0])||null;
+const flipBtn=it=>it.imgs&&it.imgs.length>1?`<button type="button" class="flip" data-flip="${esc(it.id)}" aria-label="Show the other side">${esc((sideOf(it).side||"front").replace(/^./,c=>c.toUpperCase()))} ⇄</button>`:"";
+function renderGrid(){
+ const counts={};items.forEach(i=>counts[i.category]=(counts[i.category]||0)+1);
+ $('#filters').innerHTML=['all',...CATS.filter(c=>counts[c])].map(c=>`<button type="button" class="chip" data-f="${c}" aria-pressed="${filter===c}">${c==='all'?'All':c[0].toUpperCase()+c.slice(1)}${c==='all'?'':' '+counts[c]}</button>`).join('');
+ const list=items.filter(i=>filter==='all'||i.category===filter);
+ const s=items.some(i=>i.sample);
+ $('#count').textContent=items.length?`${items.length} piece${items.length>1?'s':''}${s?' · includes sample pieces':''}`:'Nothing here yet.';
+ $('#grid').innerHTML=list.length?list.map(it=>`<div class="item">${thumb(it,(sideOf(it)||{}).img)}${flipBtn(it)}<button type="button" class="x" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.name)}">×</button><button type="button" class="meta" data-edit="${esc(it.id)}" aria-label="Edit ${esc(it.name)}"><b>${esc(it.name)}</b><span>${esc(it.type||it.category)}${it.color?' · '+esc(it.color):''}</span>${it.note?`<span class="nt">“${esc(it.note.length>48?it.note.slice(0,46)+'…':it.note)}”</span>`:''}<i class="edl">Edit</i></button></div>`).join('')
+ :'<div class="empty">Add photos of your clothes above, or load the sample wardrobe to see how it works.</div>';
+}
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;renderGrid()}});
+$('#grid').addEventListener('click',e=>{const f=e.target.closest('[data-flip]');if(f){const it=items.find(i=>i.id===f.dataset.flip);if(it){sideIdx[it.id]=((sideIdx[it.id]||0)+1)%it.imgs.length;renderGrid()}return}const b=e.target.closest('[data-del]');if(!b)return;const it=items.find(i=>i.id===b.dataset.del);items=items.filter(i=>i!==it);renderGrid();if(it)unpersist(it)});
+
+$('#presets').innerHTML=PRESETS.map(p=>`<button type="button" class="chip" aria-pressed="false" data-p="${p}">${p}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;
+ const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('#presets .chip').forEach(c=>c.setAttribute('aria-pressed','false'));
+ b.setAttribute('aria-pressed',on);occPreset=on?b.dataset.p:'';if(on&&!$('#occ').value.trim())$('#occ').placeholder=b.dataset.p+' — add any details (venue, time, who will be there)';});
+$('#vibe').insertAdjacentHTML('beforeend',STYLES.map(s=>`<option value="${s[0]}">${s[0]}</option>`).join(''));
+const vibeHint=()=>{const s=STYLES.find(x=>x[0]===$('#vibe').value);$('#vibeHint').textContent=s?s[1]:'Not sure? Leave this. The stylist picks what fits the occasion.'};
+$('#vibe').addEventListener('change',vibeHint);
+$('#styleGuide').innerHTML=STYLES.map(([n,d,a])=>`<div><b>${n}</b><p>${d}</p>${a?`<span>Online it's called "${a}"</span>`:''}</div>`).join('');
+try{const d=JSON.parse(localStorage.getItem('closet-ask')||'{}');$('#occ').value=d.occ||'';$('#wx').value=d.wx||'';$('#vibe').value=STYLE_NAMES.includes(d.vibe)?d.vibe:''}catch(e){}
+try{$('#age').value=localStorage.getItem('closet-age')||''}catch(e){}
+$('#age').addEventListener('change',()=>{try{localStorage.setItem('closet-age',$('#age').value)}catch(e){}});
+const AGE_TXT={'13-17':'a teenager (13–17)','18-24':'18–24','25-34':'25–34','35-44':'35–44','45-54':'45–54','55+':'55 or older'};
+const ageText=()=>AGE_TXT[$('#age').value]||'';
+const autoSeason=()=>['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][new Date().getMonth()];
+$('#season').options[0].textContent='Auto: '+autoSeason();
+try{const v=localStorage.getItem('closet-season')||'';if([...$('#season').options].some(o=>o.value===v))$('#season').value=v}catch(e){}
+$('#season').addEventListener('change',()=>{try{localStorage.setItem('closet-season',$('#season').value)}catch(e){}});
+const seasonText=()=>$('#season').value||autoSeason();
+const RECENT='closet-recent';
+const recentLoad=()=>{try{const r=JSON.parse(localStorage.getItem(RECENT)||'[]');return Array.isArray(r)?r:[]}catch(e){return[]}};
+function rememberOutfits(outs){try{const r=recentLoad();outs.slice().reverse().forEach(o=>r.unshift(o.items.map(p=>p.id)));localStorage.setItem(RECENT,JSON.stringify(r.slice(0,12)))}catch(e){}}
+function recentText(){const byId=Object.fromEntries(items.map(i=>[i.id,i.name]));
+ const l=recentLoad().map(ids=>(Array.isArray(ids)?ids:[]).map(id=>byId[id]).filter(Boolean)).filter(a=>a.length>1).slice(0,8);
+ return l.length?'\n'+l.map(a=>'  * '+a.join(' + ')).join('\n'):'nothing yet';}
+const ageRule=()=>`- Dress him for his age${ageText()?' ('+ageText()+')':' (not given: aim for a guy in his early 20s)'}. Age changes what looks right. A teen or college guy at a casual hangout should look like his friends do: relaxed tees, hoodies, sweatshirts, overshirts, jeans, cargos or joggers, sneakers. A crisp white button-down, blazer, chinos or loafers on a teen for a casual plan looks like his parents dressed him, so save those for formal or family events. 18–24: can mix street and smart. 25–34: cleaner and better fitting; smart casual comes into its own. 35 and up: classic and well fitting; avoid loud graphics, big logos, very baggy fits or anything that looks like copying teenagers. Formal occasions are formal at every age.`;
+vibeHint();
+
+$('#demo').addEventListener('click',()=>{
+ const have=new Set(items.map(i=>i.name));
+ SAMPLE.forEach(([name,category,hex,formality],n)=>{if(!have.has(name))items.push({id:'s'+n,name,category,hex,formality,color:'',styles:[],sample:true})});
+ lsSave();renderGrid();$('#upStatus').textContent='Sample pieces loaded (shown as colour swatches). Remove them once you add your own.';
+});
+
+/* ---------- colour measuring ---------- */
+const toHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+function colorName(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,s=d?d/(1-Math.abs(2*l-1)):0;
+ if(d<.09||s<.13)return l<.16?'black':l<.33?'charcoal':l<.62?'gray':l<.85?'light gray':'white';
+ let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360;
+ if(l<.13)return'black';
+ if(h>=345||h<12)return l<.3?'burgundy':l>.72?'pink':'red';
+ if(h<40)return l<.42?'brown':(s<.55&&l>.62)?'beige':(s<.6&&l>.42)?'camel':'orange';
+ if(h<65)return(s<.5&&l>.66)?'cream':l<.38?'olive':'yellow';
+ if(h<90)return(l<.45||s<.45)?'olive':'green';
+ if(h<165)return l<.3?'dark green':'green';
+ if(h<200)return'teal';
+ if(h<250)return l<.3?'navy':l>.7?'light blue':'blue';
+ if(h<290)return l>.72?'lavender':'purple';
+ return l<.3?'burgundy':'pink';}
+function measureColor(bm,box){
+ let[x0,y0,x1,y1]=Array.isArray(box)&&box.length===4?box.map(Number):[.15,.15,.85,.85];
+ if(![x0,y0,x1,y1].every(Number.isFinite)||x1<=x0||y1<=y0)[x0,y0,x1,y1]=[.15,.15,.85,.85];
+ if(x1>1.5||y1>1.5){x0/=bm.width;x1/=bm.width;y0/=bm.height;y1/=bm.height}
+ const W=bm.width,H=bm.height,S=64,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d',{willReadFrequently:true});
+ g.drawImage(bm,x0*W,y0*H,Math.max(1,(x1-x0)*W),Math.max(1,(y1-y0)*H),0,0,S,S);
+ const d=g.getImageData(0,0,S,S).data;
+ let br=0,bg=0,bb=0,bn=0;
+ for(let y=0;y<S;y++)for(let x=0;x<S;x++){if(x>4&&x<S-5&&y>4&&y<S-5)continue;const i=(y*S+x)*4;br+=d[i];bg+=d[i+1];bb+=d[i+2];bn++}
+ br/=bn;bg/=bn;bb/=bn;
+ const bins=new Map();
+ const fill=skip=>{bins.clear();for(let y=6;y<S-6;y++)for(let x=6;x<S-6;x++){const i=(y*S+x)*4,R=d[i],G=d[i+1],B=d[i+2];
+  if(skip&&Math.hypot(R-br,G-bg,B-bb)<38)continue;const k=(R>>5)*64+(G>>5)*8+(B>>5),v=bins.get(k)||[0,0,0,0];v[0]+=R;v[1]+=G;v[2]+=B;v[3]++;bins.set(k,v)}};
+ fill(true);if([...bins.values()].reduce((a,v)=>a+v[3],0)<200)fill(false);
+ let best=null;for(const v of bins.values())if(!best||v[3]>best[3])best=v;
+ if(!best)return null;const R=best[0]/best[3],G=best[1]/best[3],B=best[2]/best[3];
+ return{hex:toHex(R,G,B),name:colorName(R,G,B)};
+}
+function swapColor(name,old,neu){
+ if(!old||!name)return name;
+ const cands=[old,...old.split(/\s+/).filter(w=>w.length>2).reverse()];
+ for(const c of cands){const re=new RegExp('\\b'+c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');
+  if(re.test(name)){const out=name.replace(re,neu);return out.charAt(0).toUpperCase()+out.slice(1)}}
+ return name;
+}
+function fixColor(it,bm,box){
+ try{const m=measureColor(bm,box);if(!m)return;it.hex=m.hex;
+  const neutral=/^(black|charcoal|gray|light gray|white)$/.test(m.name);
+  const aiNeutral=/black|charcoal|gr[ae]y|white|silver|cream|beige|ivory|stone|off-white|metal|steel|gold|chrome|gunmetal/i.test(it.color||'');
+  if(!it.color)it.color=m.name;
+  else if(neutral&&!aiNeutral){const old=it.color;it.color=m.name;it.name=swapColor(it.name,old,m.name)}
+ }catch(e){}
+}
+
+/* ---------- edit a piece ---------- */
+const COLORS=[['Black','#111111'],['Charcoal','#3a3a3a'],['Gray','#8a8a8a'],['Light gray','#c8c8c8'],['White','#f5f5f5'],['Silver','#c0c0c0'],['Gold','#c9a54a'],['Cream','#efe6d2'],['Beige','#cdb892'],['Camel','#b38654'],['Brown','#6b4428'],['Navy','#1f2a44'],['Blue','#2f5fb3'],['Light blue','#a8c3e0'],['Teal','#1f7a7a'],['Green','#2f6b3a'],['Olive','#5b5f3a'],['Red','#b3262e'],['Burgundy','#6b1d2e'],['Pink','#e8a0b4'],['Purple','#6a3d9a'],['Yellow','#e8c33a'],['Orange','#e07a2a']];
+const FORMS=['Gym / lounge','Casual','Smart casual','Smart','Formal'];
+let edIt=null,edSide=0,edHex='';
+$('#edCat').innerHTML=CATS.map(c=>`<option value="${c}">${c[0].toUpperCase()+c.slice(1)}</option>`).join('');
+$('#edForm').innerHTML=FORMS.map((f,i)=>`<option value="${i+1}">${i+1} · ${f}</option>`).join('');
+$('#edColors').innerHTML=COLORS.map(([n,h])=>`<button type="button" class="chip" data-c="${n}" data-h="${h}"><i style="background:${h}"></i>${n}</button>`).join('');
+const typeList=()=>{$('#edTypes').innerHTML=(TYPES[$('#edCat').value]||[]).map(t=>`<option value="${esc(t)}">`).join('')};
+$('#edCat').addEventListener('change',typeList);
+const NOTE_CHIPS=['Ends above the knee','Too short','Too long','A bit tight','Too baggy','Faded or worn out','Doesn\'t fit anymore','My favourite','Gym only','Only for home'];
+$('#edNoteChips').innerHTML=NOTE_CHIPS.map(n=>`<button type="button" class="chip" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('');
+$('#edNoteChips').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const t=$('#edNote'),cur=t.value.trim(),n=b.dataset.n;if(cur.toLowerCase().includes(n.toLowerCase()))return;t.value=(cur?cur.replace(/[.;,\s]+$/,'')+'; ':'')+n.toLowerCase().replace(/^./,c=>cur?c:c.toUpperCase())});
+function setColor(name,hex){
+ const old=$('#edColor').value.trim();
+ if(old&&name&&old.toLowerCase()!==name.toLowerCase()){const nm=$('#edName').value,sw=swapColor(nm,old,name);if(sw!==nm)$('#edName').value=sw}
+ $('#edColor').value=name;edHex=hex;$('#edSw').style.background=hex;
+}
+$('#edColors').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setColor(b.dataset.c.toLowerCase(),b.dataset.h)});
+$('#edColor').addEventListener('input',()=>{const c=COLORS.find(x=>x[0].toLowerCase()===$('#edColor').value.trim().toLowerCase());if(c){edHex=c[1];$('#edSw').style.background=c[1]}});
+function drawEd(){
+ const cv=$('#edCanvas'),g=cv.getContext('2d');g.clearRect(0,0,300,300);
+ const src=(edIt.imgs&&edIt.imgs[edSide]&&edIt.imgs[edSide].img)||edIt.img;
+ if(!src){g.fillStyle=/^#[0-9a-f]{3,8}$/i.test(edIt.hex||'')?edIt.hex:'#bbbbbb';g.beginPath();g.arc(150,150,90,0,7);g.fill();return}
+ const im=new Image();im.onload=()=>g.drawImage(im,0,0,300,300);im.src=src;
+}
+$('#edCanvas').addEventListener('click',e=>{
+ if(!edIt||!edIt.img)return;const cv=e.currentTarget,r=cv.getBoundingClientRect();
+ const x=Math.round((e.clientX-r.left)/r.width*300),y=Math.round((e.clientY-r.top)/r.height*300);
+ const d=cv.getContext('2d').getImageData(Math.max(0,Math.min(291,x-4)),Math.max(0,Math.min(291,y-4)),9,9).data;
+ let R=0,G=0,B=0,n=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2];n++}
+ R/=n;G/=n;B/=n;setColor(colorName(R,G,B),toHex(R,G,B));
+});
+$('#edFlip').addEventListener('click',()=>{edSide=(edSide+1)%edIt.imgs.length;$('#edFlip').textContent=edIt.imgs[edSide].side.replace(/^./,c=>c.toUpperCase())+' ⇄';drawEd()});
+function openEdit(id){
+ edIt=items.find(i=>i.id===id);if(!edIt)return;edSide=0;edHex=edIt.hex||'';
+ $('#edName').value=edIt.name||'';$('#edColor').value=edIt.color||'';$('#edSw').style.background=/^#[0-9a-f]{3,8}$/i.test(edHex)?edHex:'#bbbbbb';
+ $('#edCat').value=edIt.category;typeList();$('#edType').value=edIt.type||'';$('#edDesign').value=edIt.design||'';$('#edNote').value=edIt.note||'';
+ $('#edMat').value=edIt.material||'';$('#edFit').value=edIt.fit||'';$('#edForm').value=String(edIt.formality||3);
+ const st=[...STYLE_NAMES,...(edIt.styles||[]).filter(s=>!STYLE_NAMES.includes(s))];
+ $('#edStyles').innerHTML=st.map(s=>`<button type="button" class="chip" data-s="${esc(s)}" aria-pressed="${(edIt.styles||[]).includes(s)}">${esc(s)}</button>`).join('');
+ $('#edSeasons').innerHTML=['spring','summer','autumn','winter'].map(z=>`<button type="button" class="chip" data-z="${z}" aria-pressed="${(edIt.seasons||[]).map(x=>String(x).toLowerCase()).includes(z)}">${z[0].toUpperCase()+z.slice(1)}</button>`).join('');
+ const two=edIt.imgs&&edIt.imgs.length>1;$('#edFlip').hidden=!two;if(two)$('#edFlip').textContent=edIt.imgs[0].side.replace(/^./,c=>c.toUpperCase())+' ⇄';
+ drawEd();$('#editSheet').hidden=false;document.body.style.overflow='hidden';$('#edName').focus();
+}
+function closeEdit(){$('#editSheet').hidden=true;document.body.style.overflow='';edIt=null}
+$('#edSeasons').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+$('#edStyles').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+$('#edCancel').addEventListener('click',closeEdit);
+$('#editSheet').addEventListener('click',e=>{if(e.target.id==='editSheet')closeEdit()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&edIt)closeEdit()});
+$('#edSave').addEventListener('click',()=>{
+ const it=edIt;if(!it)return;
+ it.name=$('#edName').value.trim().slice(0,80)||it.name;it.color=$('#edColor').value.trim().slice(0,40);
+ if(edHex)it.hex=edHex;it.category=$('#edCat').value;it.type=$('#edType').value.trim().slice(0,40);
+ it.design=$('#edDesign').value.trim().slice(0,160);it.note=$('#edNote').value.trim().slice(0,200);it.material=$('#edMat').value.trim().slice(0,40);it.fit=$('#edFit').value.trim().slice(0,40);
+ it.formality=+$('#edForm').value||3;it.styles=[...document.querySelectorAll('#edStyles [aria-pressed=true]')].map(b=>b.dataset.s);
+ it.seasons=[...document.querySelectorAll('#edSeasons [aria-pressed=true]')].map(b=>b.dataset.z);it.edited=true;renderGrid();persist(it);closeEdit();
+});
+$('#edDel').addEventListener('click',()=>{const it=edIt;if(!it)return;items=items.filter(i=>i!==it);renderGrid();unpersist(it);closeEdit()});
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)openEdit(b.dataset.edit)});
+
+/* ---------- images ---------- */
+async function loadBitmap(f){try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){return await createImageBitmap(f)}}
+function toBlob(bm,max,q){const s=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',q))}
+function crop(bm,box){
+ let[x0,y0,x1,y1]=Array.isArray(box)&&box.length===4?box.map(Number):[0,0,1,1];
+ if(![x0,y0,x1,y1].every(Number.isFinite)||x1<=x0||y1<=y0)[x0,y0,x1,y1]=[0,0,1,1];
+ if(x1>1.5||y1>1.5){x0/=bm.width;x1/=bm.width;y0/=bm.height;y1/=bm.height}
+ const pad=.06,W=bm.width,H=bm.height;
+ let w=(x1-x0+pad*2)*W,h=(y1-y0+pad*2)*H,side=Math.min(Math.max(w,h),W,H);
+ let cx=(x0+x1)/2*W,cy=(y0+y1)/2*H;
+ let sx=Math.max(0,Math.min(W-side,cx-side/2)),sy=Math.max(0,Math.min(H-side,cy-side/2));
+ const c=document.createElement('canvas');c.width=c.height=300;
+ c.getContext('2d').drawImage(bm,sx,sy,side,side,0,0,300,300);return c.toDataURL('image/jpeg',.72);
+}
+const CAT_PROMPT=`You are a menswear stylist cataloguing a man's wardrobe from a photo. Use everyday words a guy with no fashion knowledge would understand (say "dark blue" not "indigo", "baggy" not "oversized silhouette").
+List every distinct clothing item, pair of shoes, bag or accessory that is clearly visible and owned (ignore furniture, hangers, background, skin). If a person is wearing an outfit, list each garment separately.
+
+How to tell similar pieces apart (look closely at the neckline, collar, zips and buttons):
+- Quarter-zip: a sweater or pullover with a short zip at the neck only. Full zip down the front = Zip hoodie (with hood) or Fleece/jacket (no hood).
+- Henley: collarless top with a short row of 2-5 buttons at the neck. Polo shirt: has a fold-down collar and 2-3 buttons. Knit polo: polo collar but made of sweater knit.
+- Hoodie: has a hood, no zip. Sweatshirt: no hood, no zip, cotton fleece. Crewneck sweater: knitted (wool, cotton knit), round neck.
+- Overshirt / Shacket: thick shirt worn open like a light jacket. Chore jacket: boxy, with big patch pockets.
+- Oxford shirt: casual button-down collar, textured cotton. Dress shirt: smooth, stiff collar, worn with suits. Camp-collar shirt: flat open collar, short sleeves.
+- Chinos: cotton trousers, smooth, casual. Dress trousers: sharp crease, smart fabric. Joggers: elastic cuffs at the ankle.
+- Loafers: slip-on, no laces. Derby/Oxford shoes: laced dress shoes. Chelsea boots: ankle boots with elastic sides, no laces. Chukka boots: ankle boots with 2-3 lace holes.
+
+Colour: name the real colour of the piece, not the colour of the light. Phone cameras and indoor lights often add a yellow, blue or purple tint, so a gray or silver item can look faintly purple or blue. If a piece looks only slightly tinted, call it by the neutral colour (black, charcoal, gray, white, silver, beige). Watches, buckles and jewellery are usually silver, gray, gold, rose gold or black metal. Only say purple, pink, blue and so on when the colour is clear and strong. Use simple colour words, and make the hex match the colour you name.
+
+Known types by category:
+${TYPE_LIST}
+
+Return ONLY JSON in this shape:
+{"items":[{"name":"short plain name, colour first, ending with its type, e.g. 'Navy quarter-zip', 'White henley', 'Grey hoodie', 'Brown suede loafers'","category":"one of top|bottom|dress|suit|outerwear|shoes|bag|accessory","type":"the exact kind of piece, copied from the known types list when one fits (e.g. 'Quarter-zip', 'Henley', 'Hoodie'); otherwise the most common plain name","color":"main colour in words","hex":"#rrggbb closest to the main colour","pattern":"solid/stripe/check/graphic/etc","material":"best guess","fit":"slim/regular/relaxed/oversized/cropped/etc","formality":1-5 (1 gym/lounge, 3 smart casual, 5 black tie),"styles":["1-2 styles this piece fits, using ONLY these exact names: ${STYLE_NAMES.join(', ')}"],"seasons":["spring","summer","autumn","winter"],"design":"plain words on any print, logo or graphic and where it is; empty if plain","box":[x0,y0,x1,y1] tight bounding box as fractions 0-1 of image width and height}]}
+If you see no clothing, return {"items":[]}.`;
+
+async function addFiles(files){
+ files=[...files].filter(f=>f.type.startsWith('image/'));if(!files.length)return;
+ if(!sample){$('#upStatus').textContent='Connecting to the stylist… try again in a moment.';return}
+ if(!canImg){$('#upStatus').innerHTML='<span class="err">Photo reading isn\'t available in this view. Open the page in Claude to add photos.</span>';return}
+ const bar=$('#upBar');bar.hidden=false;let added=0;
+ for(let n=0;n<files.length;n++){
+  $('#upStatus').textContent=`Reading photo ${n+1} of ${files.length}…`;bar.firstChild.style.width=(n/files.length*100)+'%';
+  try{
+   const bm=await loadBitmap(files[n]);const blob=await toBlob(bm,1280,.85);
+   const res=await sample.json(CAT_PROMPT,{images:[blob],modelTier:'default'});
+   for(const r of (res&&res.items)||[]){
+    const it={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:String(r.name||'Unnamed piece').slice(0,80),
+     category:CATS.includes(r.category)?r.category:'accessory',type:String(r.type||'').slice(0,40),design:String(r.design||'').slice(0,160),color:String(r.color||''),hex:String(r.hex||''),pattern:String(r.pattern||''),material:String(r.material||''),fit:String(r.fit||''),
+     formality:Math.max(1,Math.min(5,+r.formality||3)),styles:(Array.isArray(r.styles)?r.styles:[]).map(String).slice(0,3),seasons:(Array.isArray(r.seasons)?r.seasons:[]).map(String),img:crop(bm,r.box)};fixColor(it,bm,r.box);
+    items.push(it);added++;renderGrid();persist(it);
+   }
+  }catch(e){
+   if(e&&e.code==='not_granted'){$('#upStatus').innerHTML='<span class="err">The stylist needs permission to look at photos. Allow it and try again.</span>';bar.hidden=true;return}
+   if(e&&e.code==='rate_limited'){$('#upStatus').innerHTML='<span class="err">Too many photos at once. Wait a minute, then add the rest.</span>';bar.hidden=true;renderGrid();return}
+  }
+ }
+ bar.firstChild.style.width='100%';setTimeout(()=>bar.hidden=true,600);
+ $('#upStatus').textContent=added?`Added ${added} piece${added>1?'s':''}. Check the names below and remove anything it misread.`:'No clothing found in those photos. Try brighter light and one item per shot.';
+}
+const drop=$('#drop');
+$('#file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+['dragover','dragenter'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+
+/* ---------- one piece, several sides ---------- */
+const SIDE_NAMES=['front','back','detail'],SLOT_TXT=['Front','Back','Extra (optional)'],sideFiles=[null,null,null];
+function resetSides(){sideFiles.fill(null);for(let i=0;i<3;i++){const s=document.querySelector('.slot[for=side'+i+']');s.classList.remove('has');s.style.backgroundImage='';s.firstElementChild.textContent=SLOT_TXT[i]}}
+$('#sidesOpen').addEventListener('click',()=>{const p=$('#sides');p.hidden=!p.hidden;$('#sidesOpen').setAttribute('aria-expanded',!p.hidden)});
+$('#sidesCancel').addEventListener('click',()=>{resetSides();$('#sides').hidden=true;$('#sidesOpen').setAttribute('aria-expanded','false')});
+[0,1,2].forEach(i=>$('#side'+i).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;sideFiles[i]=f;
+ const s=document.querySelector('.slot[for=side'+i+']');s.style.backgroundImage='url("'+URL.createObjectURL(f)+'")';s.classList.add('has')}));
+const multiPrompt=ch=>`You are a menswear stylist cataloguing ONE piece of clothing. You are given ${ch.length} photo${ch.length>1?'s':''} of the SAME single item taken from different sides: ${ch.map((c,i)=>'photo '+(i+1)+' = '+c.side).join(', ')}. One photo may also show the front and the back laid next to each other. Everything you see is that one item: never list it twice. Use everyday words a guy with no fashion knowledge would understand.
+Describe any print, logo, text or graphic and where it sits (front, back, sleeve), because a big back graphic changes how the piece is worn.
+
+`+CAT_PROMPT.slice(CAT_PROMPT.indexOf('How to tell'),CAT_PROMPT.indexOf('Return ONLY JSON'))+`Return ONLY JSON in this shape:
+{"item":{"name":"short plain name, colour first, ending with its type, e.g. 'Black graphic hoodie'","category":"one of top|bottom|dress|suit|outerwear|shoes|bag|accessory","type":"from the known types list when one fits","color":"main colour in words","hex":"#rrggbb","pattern":"solid/stripe/check/graphic/etc","material":"best guess","fit":"slim/regular/relaxed/oversized/cropped/etc","formality":1-5 (1 gym/lounge, 3 smart casual, 5 black tie),"styles":["1-2 of: ${STYLE_NAMES.join(', ')}"],"seasons":["spring","summer","autumn","winter"],"design":"plain words on prints/logos/graphics and where they are, e.g. 'small logo on chest, large flame graphic on back'; empty if plain"},
+"views":[{"photo":photo number starting at 1,"side":"front|back|side|detail","box":[x0,y0,x1,y1] tight box around that side as fractions 0-1 of that photo's width and height}]}
+Give one view per side you can see. If one photo shows two sides, give two views for that photo with different boxes.`;
+$('#sidesAdd').addEventListener('click',async()=>{
+ const st=$('#upStatus'),btn=$('#sidesAdd');
+ const chosen=sideFiles.map((f,i)=>f&&{f,side:SIDE_NAMES[i]}).filter(Boolean);
+ if(!chosen.length){st.textContent='Add at least the front photo first.';return}
+ if(typeof G!=='undefined'&&!G.key){st.textContent='Add your Groq API key first.';$('#keybox').open=true;return}
+ if(!sample||!canImg){st.textContent='The stylist isn\'t available right now. Try again in a moment.';return}
+ btn.disabled=true;btn.textContent='Reading…';st.textContent=chosen.length>1?`Reading ${chosen.length} sides of your piece…`:'Reading your piece…';
+ try{
+  const bms=await Promise.all(chosen.map(c=>loadBitmap(c.f)));
+  const blobs=await Promise.all(bms.map(b=>toBlob(b,1280,.85)));
+  const r=await sample.json(multiPrompt(chosen),{images:blobs,modelTier:'default'});
+  const x=r&&r.item;if(!x||!x.name)throw{code:'parse'};
+  const ord=['front','back','side','detail'],rank=s=>{const i=ord.indexOf(s);return i<0?9:i};
+  let views=(Array.isArray(r.views)?r.views:[]).map(v=>({p:Math.round(+v.photo)-1,side:String(v.side||'').toLowerCase(),box:v.box})).filter(v=>v.p>=0&&v.p<bms.length);
+  for(let i=0;i<bms.length;i++)if(!views.some(v=>v.p===i))views.push({p:i,side:chosen[i].side,box:null});
+  views.sort((a,b)=>rank(a.side)-rank(b.side)||a.p-b.p);views=views.slice(0,4);
+  const imgs=views.map(v=>({side:ord.includes(v.side)?v.side:'detail',img:crop(bms[v.p],v.box)}));
+  const it={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:String(x.name).slice(0,80),
+   category:CATS.includes(x.category)?x.category:'top',type:String(x.type||'').slice(0,40),color:String(x.color||''),hex:String(x.hex||''),pattern:String(x.pattern||''),material:String(x.material||''),fit:String(x.fit||''),
+   formality:Math.max(1,Math.min(5,+x.formality||3)),styles:(Array.isArray(x.styles)?x.styles:[]).map(String).slice(0,3),seasons:(Array.isArray(x.seasons)?x.seasons:[]).map(String),design:String(x.design||'').slice(0,160),
+   img:imgs[0].img,imgs};fixColor(it,bms[views[0].p],views[0].box);
+  items.push(it);renderGrid();persist(it);
+  st.textContent=`Added ${it.name}${imgs.length>1?` with ${imgs.length} sides. Tap the side label on its photo to flip it.`:'.'}`;
+  resetSides();$('#sides').hidden=true;$('#sidesOpen').setAttribute('aria-expanded','false');
+ }catch(e){st.innerHTML='<span class="err">'+esc(typeof errMsg==='function'?errMsg(e):(e&&e.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':'Something went wrong. Try again.'))+'</span>'}
+ finally{btn.disabled=false;btn.textContent='Add this piece'}
+});
+
+/* ---------- styling ---------- */
+function stylePrompt(occ,wx,vibe){
+ const ward=items.map(i=>({id:i.id,name:i.name,category:i.category,type:i.type||undefined,design:i.design||undefined,note:i.note||undefined,seasons:i.seasons&&i.seasons.length?i.seasons:undefined,color:i.color||undefined,pattern:i.pattern||undefined,material:i.material||undefined,fit:i.fit||undefined,formality:i.formality,styles:i.styles?.length?i.styles:undefined}));
+ const today=new Date().toLocaleDateString('en-US',{month:'long',year:'numeric'});
+ return `You are an honest menswear stylist with current fashion knowledge (it is ${today}). Your client is a man who doesn't know how to style himself. Build outfits ONLY from his wardrobe below, and explain everything like you're talking to a friend: short sentences, everyday words, no fashion jargon (never say things like "silhouette", "tonal", "elevated", "proportions", "drape" or aesthetic buzzwords).
+
+OCCASION: ${occ}
+WEATHER: ${wx||'unknown — dress sensibly for the season'}
+AGE: ${ageText()||'not given'}
+SEASON: ${seasonText()}
+STYLE LEAN: ${vibe||'none — choose what suits the occasion best'}
+
+WARDROBE (JSON):
+${JSON.stringify(ward)}
+
+Rules:
+- Use only ids from the wardrobe. Never invent pieces inside an outfit.
+- Each outfit must be complete and wearable: a top + bottom (or a dress/suit), plus shoes if any exist, plus outerwear when the weather calls for it, plus at most 2 accessories.
+- Respect the dress code of the occasion first (an interview is not streetwear, a gym session is not old money, a funeral is dark and quiet). Never suggest something that would look out of place, costume-like, clashing or dated.
+${ageRule()}
+- Some pieces have a "note" he wrote himself (how it fits, its length, its condition, how he likes to wear it). Treat notes as facts that beat everything else you know about the piece. Examples: trousers or cargos that end above the knee are really shorts, so they're casual only and never go with smart or formal pieces like button-down shirts, blazers or loafers; a piece that "doesn't fit anymore" or is "worn out" should not be used; a "favourite" is worth including when it suits the occasion.
+- Dress for the season (${seasonText()}) and the weather. Each piece lists the seasons it suits: prefer pieces that match. Winter: layer up (knits, hoodies, quarter-zips, overshirts under a jacket or coat), boots or sturdy sneakers, no shorts or sandals. Summer: light, breathable pieces (tees, polos, linen, short sleeves, shorts for casual plans), no heavy knits, wool coats or boots. Spring and autumn: light layers he can take off (overshirts, light jackets, quarter-zips, cardigans). Hot all year: dress for heat whatever the month. If the weather is given, it beats the season.
+- Be creative and varied, like a stylist who's excited about his wardrobe, not a uniform. For casual social plans (friends, birthday parties, hanging out, dates, college, parties) don't default to a white or oxford button-down with jeans. Build around tees, graphic tees, henleys, polos, knit polos, overshirts, hoodies, quarter-zips, layering (a tee under an open overshirt, a hoodie under a jacket), cargos, relaxed trousers, sneakers, and an accessory like a cap, chain or watch. A button-down is fine now and then, but worn casually (open over a tee, sleeves rolled).
+- Make each outfit clearly different from the others: a different main top and a different feel (for example one relaxed street look, one clean simple look, one built around a statement piece). Never just swap one item.
+- RECENTLY SUGGESTED to him (don't repeat these combinations; reuse at most 2 pieces from any of them): ${recentText()}
+- Keep it current: proportions, colour pairing and styling should match how people genuinely dress well right now, not trends from years ago.
+- Label each outfit's style with exactly one of these names: ${STYLE_LIST}.
+- Give 1 to 3 outfits, best first. If the wardrobe can only make one good outfit, give one. If it can't make a suitable outfit at all, return outfits:[] and explain in verdict.
+- Be honest and specific. No filler.
+
+Return ONLY JSON:
+{"verdict":"one simple sentence: what to wear and why, e.g. 'Go with the navy trousers and white shirt: smart, but not trying too hard.'","outfits":[{"title":"short plain name, e.g. 'Easy dinner look'","style":"one of the style names above","items":[{"id":"wardrobe id","how":"one short plain instruction, e.g. 'tuck it in', 'roll sleeves to the elbow', 'leave it open'"}],"why":"2 short sentences: why this works for this occasion","trend":"1 short sentence: why this looks up to date right now","tips":["2-3 simple, concrete tips a beginner can follow, e.g. 'Match your belt to your shoes', 'Make sure the trousers don't bunch at the ankle'"],"score":1-10 fit for occasion}],"gap":{"item":"the one piece worth buying that would most improve his options for this kind of occasion, named plainly","why":"one short sentence"},"avoid":"one specific thing from his wardrobe or one common mistake to avoid for this occasion, in plain words"}`;
+}
+let busy=null;
+$('#ask').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const typed=$('#occ').value.trim();const occ=[occPreset,typed].filter(Boolean).join(' — ');
+ const st=$('#askStatus');
+ if(!occ){st.textContent='Tell me where you\'re going first.';$('#occ').focus();return}
+ if(items.length<2){st.textContent='Add a few pieces of clothing first (or load the sample wardrobe).';return}
+ if(!sample){st.textContent='Connecting to the stylist… try again in a moment.';return}
+ try{localStorage.setItem('closet-ask',JSON.stringify({occ:typed,wx:$('#wx').value,vibe:$('#vibe').value}))}catch(e){}
+ if(busy)busy.abort();busy=new AbortController();
+ const btn=$('#goBtn');btn.disabled=true;btn.textContent='Styling…';st.textContent='Going through your wardrobe…';
+ try{
+  const r=await sample.json(stylePrompt(occ,$('#wx').value,$('#vibe').value),{modelTier:'complex',signal:busy.signal,cache:false});
+  showResults(r,occ);st.textContent='';
+ }catch(err){
+  st.innerHTML='<span class="err">'+esc(err&&err.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':err&&err.code==='not_granted'?'The stylist needs your permission to run. Allow it and try again.':'Something went wrong. Try again.')+'</span>';
+ }finally{btn.disabled=false;btn.textContent='Style me'}
+});
+$('#surpriseBtn').addEventListener('click',async()=>{
+ const st=$('#askStatus'),btn=$('#surpriseBtn');
+ const pool=items.filter(i=>['top','outerwear','bottom','shoes','suit'].includes(i.category));
+ if(items.length<3||!pool.length){st.textContent='Add a few pieces of clothing first (or load the sample wardrobe).';return}
+ if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(!sample){st.textContent='The stylist isn\'t available right now. Try again in a moment.';return}
+ const star=pool[Math.floor(Math.random()*pool.length)];
+ const occ=`SURPRISE ME. There's no set occasion. Build a fresh, stylish look around his "${star.name}" (id ${star.id}) that he probably wouldn't put together himself, but that still looks good and up to date: nothing weird, clashing or costume-like. Then say which everyday occasion it suits best, e.g. "Perfect for brunch or a casual date". Give 1 or 2 outfits only.`;
+ btn.disabled=true;btn.textContent='Picking something…';st.textContent=`Building a look around your ${star.name}…`;
+ try{const r=await sample.json(stylePrompt(occ,$('#wx').value,''),{modelTier:'complex',cache:false});showResults(r,'a surprise look');st.textContent=''}
+ catch(err){st.innerHTML='<span class="err">'+esc(typeof errMsg==='function'?errMsg(err):(err&&err.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':'Something went wrong. Try again.'))+'</span>'}
+ finally{btn.disabled=false;btn.textContent='Surprise me'}
+});
+function showResults(r,occ){
+ const byId=Object.fromEntries(items.map(i=>[i.id,i]));
+ const outs=(Array.isArray(r&&r.outfits)?r.outfits:[]).map(o=>({...o,items:(Array.isArray(o.items)?o.items:[]).filter(p=>byId[p&&p.id])})).filter(o=>o.items.length);
+ rememberOutfits(outs);
+ $('#verdict').textContent=(r&&r.verdict)||`Looks for: ${occ}`;
+ $('#looks').innerHTML=outs.map((o,n)=>{const sc=Math.max(0,Math.min(10,+o.score||0));return `<article class="look${n?'':' best'}">
+  <div><span class="tag">${esc(o.style)}</span><span class="rank">${n?'Option '+(n+1):'Best pick'}</span>
+   <h3>${esc(o.title)}</h3><p class="snote">${esc((STYLES.find(s=>s[0]===o.style)||[,o.styleNote||''])[1])}</p>
+   <div class="pieces">${o.items.map(p=>{const it=byId[p.id];return `<div class="piece">${thumb(it)}<b>${esc(it.name)}</b>${p.how?`<span>${esc(p.how)}</span>`:''}</div>`}).join('')}</div></div>
+  <div><h4>Why it works here</h4><p>${esc(o.why)}</p>
+   <h4>Why it's current</h4><p>${esc(o.trend)}</p>
+   ${Array.isArray(o.tips)&&o.tips.length?`<h4>Styling tips</h4><ul>${o.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+   ${sc?`<div class="score">Occasion fit<div class="bar"><i style="width:${sc*10}%"></i></div>${sc}/10</div>`:''}</div></article>`}).join('')||'<div class="empty">No outfit in your current wardrobe really suits this. See the suggestion below.</div>';
+ const g=r&&r.gap,a=r&&r.avoid;
+ $('#extra').innerHTML=(g&&g.item?`<div><h4>Buy this next for occasions like this</h4><p><b>${esc(g.item)}</b>. ${esc(g.why)}</p></div>`:'')+(a?`<div><h4>Skip this</h4><p>${esc(a)}</p></div>`:'');
+ $('#results').hidden=false;$('#results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+
+/* ---------- buy next ---------- */
+function buyPrompt(){
+ const ward=items.map(i=>({name:i.name,category:i.category,type:i.type||undefined,design:i.design||undefined,note:i.note||undefined,seasons:i.seasons&&i.seasons.length?i.seasons:undefined,formality:i.formality,styles:i.styles?.length?i.styles:undefined}));
+ const today=new Date().toLocaleDateString('en-US',{month:'long',year:'numeric'});
+ return `You are an honest menswear stylist (it is ${today}). Your client is a man${ageText()?' ('+ageText()+')':''} who doesn't know how to style himself. Only suggest pieces that suit his age. Look at his whole wardrobe and tell him the next pieces to buy that would make him look better in the most situations, using what he already owns.
+
+WARDROBE (JSON):
+${JSON.stringify(ward)}
+
+Rules:
+- Recommend 3 to 5 pieces, most important first. Favour versatile, timeless basics that look current right now and work with lots of what he owns. Fill real gaps first (e.g. no smart shoes, no jacket, nothing for formal events).
+- Don't recommend something he basically already has.
+- Some pieces have a "note" he wrote himself. Treat notes as facts: a piece that doesn't fit anymore, is worn out or is the wrong length may need replacing, so it can be worth suggesting a better version of it.
+- It's ${seasonText()} where he lives: favour pieces he'll get use out of soon, but that still work most of the year.
+- Plain everyday words only, no fashion jargon or brand names. Say exactly what to look for (colour, fit, material) so he can find it in any shop.
+- Price guide in words: "cheap", "mid-range" or "worth spending on".
+
+Return ONLY JSON:
+{"summary":"one short sentence on what his wardrobe is missing most","buys":[{"item":"plain name, e.g. 'Navy blue knit polo shirt'","why":"one or two short sentences: what it fixes","worksWith":["2-4 pieces he already owns, using their exact names"],"lookFor":"one short sentence: colour, fit and material to pick","price":"cheap|mid-range|worth spending on"}]}`;
+}
+function showBuys(r){
+ const buys=Array.isArray(r&&r.buys)?r.buys:[];
+ $('#buyOut').innerHTML=(r&&r.summary?`<p class="verdict" style="font-size:clamp(20px,3vw,28px)">${esc(r.summary)}</p>`:'')+
+ (buys.length?`<div class="buys">${buys.map((b,n)=>`<div class="buyi"><div class="n">${n+1}</div><div><h3>${esc(b.item)}</h3><p>${esc(b.why)}</p>${b.lookFor?`<p><b>Look for:</b> ${esc(b.lookFor)}</p>`:''}<div class="meta2">${Array.isArray(b.worksWith)&&b.worksWith.length?'Goes with your '+esc(b.worksWith.join(', ')):''}${b.price?` · ${esc(b.price)}`:''}</div></div></div>`).join('')}</div>`:'<div class="empty">Your wardrobe already covers the basics well.</div>');
+}
+try{const b=JSON.parse(localStorage.getItem('closet-buys')||'null');if(b)showBuys(b)}catch(e){}
+$('#buyBtn').addEventListener('click',async()=>{
+ const st=$('#buyStatus'),btn=$('#buyBtn');
+ if(items.length<3){st.textContent='Add at least a few pieces first (or load the sample wardrobe).';return}
+ if(!sample){st.textContent='The stylist isn\'t connected yet. Try again in a moment.';return}
+ btn.disabled=true;btn.textContent='Thinking…';st.textContent='Checking what you have and what\'s missing…';
+ try{const r=await sample.json(buyPrompt(),{modelTier:'complex',cache:false});showBuys(r);st.textContent='';try{localStorage.setItem('closet-buys',JSON.stringify(r))}catch(e){}}
+ catch(err){st.innerHTML='<span class="err">'+esc(err&&err.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':'Something went wrong. Try again.')+'</span>'}
+ finally{btn.disabled=false;btn.textContent='Plan my next buys'}
+});
+
+/* ---------- boot ---------- */
+items=lsLoad();renderGrid();
+(async()=>{
+ if(!window.claude||!claude.use)return;
+ sample=await claude.use('sample');
+ if(sample){try{canImg=!!(await sample.limits()).images}catch(e){canImg=false}}
+ else{$('#askStatus').textContent='The AI stylist isn\'t available in this view. Open the page in Claude while signed in.'}
+ const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+ if(d&&u){try{uid=await u.id();db=d;
+  const snap=await db.collection('data/users/'+uid).get();
+  const remote=snap.docs.map(s=>s.data());
+  const known=new Set(items.map(i=>i.id));let changed=false;
+  remote.forEach(it=>{if(it&&it.id&&!known.has(it.id)){items.push({...it});changed=true}});
+  const rids=new Set(remote.map(i=>i.id));
+  for(const it of items)if(!it.sample&&!rids.has(it.id))db.doc('data/users/'+uid+'/'+it.id).set(it).catch(()=>{});
+  if(changed){lsSave();renderGrid()}
+  $('#saveNote').textContent='Your wardrobe is saved privately to your account, so it\'s here next time on any device.';
+ }catch(e){db=null}}
+})();
+}
+</script>
+</body>
+</html>
