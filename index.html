@@ -27,6 +27,36 @@
 <meta name="apple-mobile-web-app-title" content="Threadwise">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
+/* ================= plans: Free and Pro =================
+   Free: 2 outfit picks a day, 15 clothing uploads in total, no Scents.
+   Pro: no limits. Pro is switched on by setting  plan: "pro"  (and optionally proUntil: <date in ms>)
+   on the user's  users/{uid}  document in Firebase. Users can't set it themselves (see Firestore rules). */
+window.twPlan=(function(){
+ const PRICE='$4.99',PER='a month';
+ const CHECKOUT='';          // paste your Stripe Payment Link here to switch on payments
+ const FREE={outfits:2,uploads:15},KEY='closet-usage-v1';
+ const day=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+ const get=()=>{let u;try{u=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){u={}}if(u.day!==day()){u.day=day();u.outfits=0}u.outfits=+u.outfits||0;u.uploads=+u.uploads||0;return u};
+ const put=u=>{try{localStorage.setItem(KEY,JSON.stringify(u))}catch(e){}changed()};
+ function pro(){try{const p=JSON.parse(localStorage.getItem('tw-plan')||'null');return!!(p&&p.plan==='pro'&&p.uid&&p.uid===localStorage.getItem('stylist-uid')&&(!p.until||p.until>Date.now()))}catch(e){return false}}
+ function changed(){document.body&&document.body.classList.toggle('free',!pro());dispatchEvent(new Event('tw-plan'))}
+ const more='<a href="#plans">Get Pro</a>';
+ return{PRICE,PER,CHECKOUT,FREE,pro,changed,
+  outfitsLeft:()=>pro()?Infinity:Math.max(0,FREE.outfits-get().outfits),
+  uploadsLeft:()=>pro()?Infinity:Math.max(0,FREE.uploads-get().uploads),
+  useOutfit(){if(!pro()){const u=get();u.outfits++;put(u)}},
+  useUpload(){if(!pro()){const u=get();u.uploads++;put(u)}},
+  setFromCloud(uid,meta){try{localStorage.setItem('tw-plan',JSON.stringify({uid,plan:meta&&meta.plan==='pro'?'pro':'free',until:meta&&+meta.proUntil||0}))}catch(e){}changed()},
+  outfitMsg:()=>`You've used today's ${FREE.outfits} free outfit picks. More tomorrow, or ${more} for unlimited.`,
+  uploadMsg:()=>`You've added ${FREE.uploads} pieces, the most on the Free plan. ${more} to keep adding.`,
+  meter(k){if(pro())return'';if(k==='uploads'){const l=Math.max(0,FREE.uploads-get().uploads);return`<span>Free plan: ${l} of ${FREE.uploads} uploads left.</span> ${more}`}
+   const l=Math.max(0,FREE.outfits-get().outfits);return`<span>Free plan: ${l} of ${FREE.outfits} outfit picks left today.</span> ${more}`}
+ };
+})();
+addEventListener('DOMContentLoaded',()=>twPlan.changed());
+</script>
+
+<script>
 /* installable app: register the offline helper (needs https, or localhost while testing) */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 /* keep the browser's install offer so the Get the app page can use it */
@@ -533,6 +563,34 @@ img,svg,canvas,video{max-width:100%}
 .tourSkip{background:transparent;color:#e6c6d5;padding:0 6px!important;margin-right:auto;text-decoration:underline;font-weight:500!important}
 .tourBack{background:transparent;color:#fff6f9;border:1px solid rgb(255 180 207/.35)}
 .tourNext{background:var(--acc);color:var(--plum)}
+
+/* ================= plans ================= */
+.planMeter{margin:10px 0 0;font-size:14px;color:var(--mut)}
+.planMeter a{color:var(--acc);font-weight:700}
+.lim a{color:#3d2a00;font-weight:800;text-decoration:underline}
+.planMeter.low{color:#fff6f9;font-weight:600}
+.lim{background:#fff3c4;border:1px solid #e7cf6a;color:#3d2a00;border-radius:14px;padding:10px 12px;margin-top:10px;font-weight:500}
+.proLock{display:none}
+body.free #v-scents>.side,body.free #v-scents>.main{display:none}
+body.free #v-scents .proLock{display:block;grid-column:1/-1;max-width:560px}
+.proLock .hero p{margin-bottom:6px}
+.proLock ul{margin:6px 0 14px;padding-left:20px;color:#f3dbe6}
+.planGrid{display:grid;gap:14px}
+.planCard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
+.planCard.pro{background:var(--plum);color:#fff6f9;border:2px solid var(--acc)}
+.planCard h4{margin:0;font:800 22px/1.15 Syne,sans-serif;display:flex;align-items:center;gap:10px}
+.planCard h4 em{font:700 12px Inter,sans-serif;font-style:normal;background:var(--acc);color:var(--plum);border-radius:999px;padding:3px 10px;margin-left:auto}
+.planPrice{font:800 34px/1.1 Syne,sans-serif;margin:8px 0 2px}
+.planPrice small{font:500 15px Inter,sans-serif;opacity:.8}
+.planCard ul{list-style:none;margin:12px 0 0;padding:0}
+.planCard li{padding:6px 0 6px 26px;position:relative;line-height:1.4}
+.planCard li::before{content:'✓';position:absolute;left:2px;font-weight:800;color:var(--acc)}
+.planCard.pro li::before{color:var(--acc)}
+.planCard li.no{opacity:.6}
+.planCard li.no::before{content:'–'}
+.planCard .go{margin-top:14px}
+.planNow{margin-top:12px;font-weight:700}
+@media (min-width:960px){.planGrid{grid-template-columns:1fr 1fr}}
 </style>
 <script>
 /* problem log: kept only on this device, never sent anywhere */
@@ -556,6 +614,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
     <label class="big a" for="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</label>
     <label class="big b" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg>From gallery</label>
    </div>
+   <p class="planMeter" data-meter="uploads" aria-live="polite"></p>
    <input type="file" id="cam" accept="image/*" capture="environment" hidden>
    <input type="file" id="file" accept="image/*" multiple hidden>
    <button type="button" class="sidesBtn" id="sidesOpen" aria-expanded="false">Front + back of one piece</button>
@@ -611,6 +670,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    <p class="hint" id="vibeHint"></p>
    <button class="go" id="goBtn" type="submit">Style me</button>
    <button type="button" class="surprise" id="surpriseBtn">Surprise me</button>
+   <p class="planMeter" data-meter="outfits" aria-live="polite"></p>
    <div class="status" id="askStatus" aria-live="polite"></div>
   </form>
  </div>
@@ -663,6 +723,12 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
  </section>
 
  <section class="view" id="v-scents">
+ <div class="proLock"><div class="hero">
+  <h2>Scents is a Pro feature</h2>
+  <p>With Pro, snap your perfume and cologne bottles and the stylist picks the right scent for every outfit.</p>
+  <ul><li>Reads the label and looks the scent up for you</li><li>Says when and where each one works</li><li>Pairs a scent with every outfit</li></ul>
+  <a class="go" href="#plans" style="display:flex;align-items:center;justify-content:center;text-decoration:none">See Pro</a>
+ </div></div>
  <div class="side">
   <div class="hero">
    <h2>Your scents</h2>
@@ -727,8 +793,34 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
   </div>
   <div class="pad">
    <button class="ghost" id="demo" type="button">Load a sample wardrobe to try it</button>
+   <button type="button" class="ghost" id="toPlans" style="width:100%;margin-top:12px">Free or Pro</button>
    <div class="setBtns"><button type="button" class="ghost" id="toInstall">Get the app</button><button type="button" class="ghost" id="tourAgain">Show me around</button></div>
   </div>
+ </section>
+ <section class="view" id="v-plans">
+ <div class="side">
+  <div class="hero">
+   <h2>Free or Pro</h2>
+   <p>Start free. Go Pro when you want unlimited outfits, unlimited clothes and Scents.</p>
+   <div class="instState" id="planState" aria-live="polite"></div>
+  </div>
+ </div>
+ <div class="main">
+  <div class="planGrid">
+   <div class="planCard">
+    <h4>Free</h4>
+    <div class="planPrice">$0</div>
+    <ul><li>2 outfit picks a day</li><li>Up to 15 clothing uploads</li><li>Ask your stylist, Rate my outfit, haircuts</li><li>What to buy next and shop checks</li><li>Trip packing, wear log, saved looks</li><li class="no">Scents</li></ul>
+   </div>
+   <div class="planCard pro">
+    <h4>Pro <em>Best</em></h4>
+    <div class="planPrice" id="proPrice"></div>
+    <ul><li>Unlimited outfit picks</li><li>Unlimited clothing uploads</li><li>Scents, paired with every outfit</li><li>Today's outfit picked for you every morning</li><li>Everything in Free</li></ul>
+    <button type="button" class="go" id="proGo">Get Pro</button>
+    <p class="status" id="proMsg" aria-live="polite"></p>
+   </div>
+  </div>
+ </div>
  </section>
  <section class="view" id="v-install">
  <div class="side">
@@ -1043,8 +1135,10 @@ async function addFiles(files){
 }
 async function addFilesNow(files){
  if(!hasAnyKey()){$('#upStatus').textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(twPlan.uploadsLeft()<=0){$('#upStatus').innerHTML='<div class="lim">'+twPlan.uploadMsg()+'</div>';return}
  const bar=$('#upBar');bar.hidden=false;let added=0;
  for(let n=0;n<files.length;n++){
+  if(twPlan.uploadsLeft()<=0){upQ.length=0;bar.hidden=true;renderGrid();$('#upStatus').innerHTML=(added?`Added ${added} piece${added>1?'s':''}. `:'')+'<div class="lim">'+twPlan.uploadMsg()+'</div>';return}
   $('#upStatus').textContent=`Reading photo ${n+1} of ${files.length}…`;bar.firstChild.style.width=(n/files.length*100)+'%';
   try{
    const bm=await loadBitmap(files[n]);const blob=await toBlob(bm,1280,.85);
@@ -1053,7 +1147,8 @@ async function addFilesNow(files){
     const it={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:String(r.name||'Unnamed piece').slice(0,80),
      category:CATS.includes(r.category)?r.category:'accessory',type:String(r.type||'').slice(0,40),design:String(r.design||'').slice(0,160),color:String(r.color||''),hex:String(r.hex||''),pattern:String(r.pattern||''),material:String(r.material||''),fit:String(r.fit||''),
      formality:Math.max(1,Math.min(5,+r.formality||3)),styles:(Array.isArray(r.styles)?r.styles:[]).map(String).slice(0,3),seasons:(Array.isArray(r.seasons)?r.seasons:[]).map(String),img:crop(bm,r.box)};fixColor(it,bm,r.box);
-    items.push(it);added++;renderGrid();persist(it);
+    if(twPlan.uploadsLeft()<=0)break;
+    items.push(it);added++;twPlan.useUpload();renderGrid();persist(it);
    }
   }catch(e){
    if(e&&e.code==='too_big'){twLog&&twLog('Skipped a photo over 40 MB');continue}
@@ -1090,6 +1185,7 @@ $('#sidesAdd').addEventListener('click',async()=>{
  if(!chosen.length){st.textContent='Add at least the front photo first.';return}
  if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
  if(!sample||!canImg){st.textContent='The stylist isn\'t available right now. Try again in a moment.';return}
+ if(twPlan.uploadsLeft()<=0){st.innerHTML='<div class="lim">'+twPlan.uploadMsg()+'</div>';return}
  btn.disabled=true;btn.textContent='Reading…';st.textContent=chosen.length>1?`Reading ${chosen.length} sides of your piece…`:'Reading your piece…';
  try{
   const bms=await Promise.all(chosen.map(c=>loadBitmap(c.f)));
@@ -1105,7 +1201,7 @@ $('#sidesAdd').addEventListener('click',async()=>{
    category:CATS.includes(x.category)?x.category:'top',type:String(x.type||'').slice(0,40),color:String(x.color||''),hex:String(x.hex||''),pattern:String(x.pattern||''),material:String(x.material||''),fit:String(x.fit||''),
    formality:Math.max(1,Math.min(5,+x.formality||3)),styles:(Array.isArray(x.styles)?x.styles:[]).map(String).slice(0,3),seasons:(Array.isArray(x.seasons)?x.seasons:[]).map(String),design:String(x.design||'').slice(0,160),
    img:imgs[0].img,imgs};fixColor(it,bms[views[0].p],views[0].box);
-  items.push(it);renderGrid();persist(it);
+  items.push(it);twPlan.useUpload();renderGrid();persist(it);
   st.textContent=`Added ${it.name}${imgs.length>1?` with ${imgs.length} sides. Tap the side label on its photo to flip it.`:'.'}`;
   resetSides();$('#sides').hidden=true;$('#sidesOpen').setAttribute('aria-expanded','false');
  }catch(e){st.innerHTML='<span class="err">'+esc(typeof errMsg==='function'?errMsg(e):(e&&e.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':'Something went wrong. Try again.'))+'</span>'}
@@ -1165,12 +1261,13 @@ $('#ask').addEventListener('submit',async e=>{
  if(!occ){st.textContent='Tell me where you\'re going first.';$('#occ').focus();return}
  if(items.length<2){st.textContent='Add a few pieces of clothing first (or load the sample wardrobe).';return}
  if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(twPlan.outfitsLeft()<=0){st.innerHTML='<div class="lim">'+twPlan.outfitMsg()+'</div>';return}
  try{localStorage.setItem('closet-ask',JSON.stringify({occ:typed,wx:$('#wx').value,vibe:$('#vibe').value}))}catch(e){}
  if(busy)busy.abort();busy=new AbortController();
  const btn=$('#goBtn');btn.disabled=true;btn.textContent='Styling…';st.textContent='Going through your wardrobe…';
  try{
   let r=await sample.json(stylePrompt(occ,$('#wx').value,$('#vibe').value),{modelTier:'complex',signal:busy.signal,cache:false});r=await checkOutfits(r,occ,busy.signal);
-  showResults(r,occ);st.textContent='';
+  showResults(r,occ);twPlan.useOutfit();st.textContent='';
  }catch(err){
   st.innerHTML='<span class="err">'+esc(errMsg(err))+'</span>';
  }finally{btn.disabled=false;btn.textContent='Style me'}
@@ -1181,10 +1278,11 @@ $('#surpriseBtn').addEventListener('click',async()=>{
  if(items.length<3||!pool.length){st.textContent='Add a few pieces of clothing first (or load the sample wardrobe).';return}
  if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
  if(!sample){st.textContent='The stylist isn\'t available right now. Try again in a moment.';return}
+ if(twPlan.outfitsLeft()<=0){st.innerHTML='<div class="lim">'+twPlan.outfitMsg()+'</div>';return}
  const star=pool[Math.floor(Math.random()*pool.length)];
  const occ=`SURPRISE ME. There's no set occasion. Build a fresh, stylish look around his "${star.name}" (id ${star.id}) that he probably wouldn't put together himself, but that still looks good and up to date: nothing weird, clashing or costume-like. Then say which everyday occasion it suits best, e.g. "Perfect for brunch or a casual date". Give 1 or 2 outfits only.`;
  btn.disabled=true;btn.textContent='Picking something…';st.textContent=`Building a look around your ${star.name}…`;
- try{let r=await sample.json(stylePrompt(occ,$('#wx').value,''),{modelTier:'complex',cache:false});r=await checkOutfits(r,occ);showResults(r,'a surprise look');st.textContent=''}
+ try{let r=await sample.json(stylePrompt(occ,$('#wx').value,''),{modelTier:'complex',cache:false});r=await checkOutfits(r,occ);showResults(r,'a surprise look');twPlan.useOutfit();st.textContent=''}
  catch(err){st.innerHTML='<span class="err">'+esc(typeof errMsg==='function'?errMsg(err):(err&&err.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':'Something went wrong. Try again.'))+'</span>'}
  finally{btn.disabled=false;btn.textContent='Surprise me'}
 });
@@ -1526,7 +1624,7 @@ $('#scRe').addEventListener('click',async()=>{const s=scOpen,b=$('#scRe');if(!s)
  finally{b.disabled=false;b.textContent='Look up again'}});
 renderScents();
 function scentBlock(){
- if(!SC.length)return'';
+ if(!SC.length||!twPlan.pro())return'';
  return '\nHIS FRAGRANCES (JSON):\n'+JSON.stringify(SC.map(s=>({id:s.id,name:scTitle(s),family:s.ref&&s.ref.family||undefined,seasons:s.ref&&s.ref.seasons||undefined,occasions:s.ref&&s.ref.occasions||undefined,timeOfDay:s.ref&&s.ref.timeOfDay||undefined,strength:s.ref&&s.ref.projection||undefined,smellsLike:s.ref&&s.ref.smellsLike||undefined,note:s.note||undefined})))+'\n';
 }
 function scentLine(o){
@@ -1872,6 +1970,7 @@ async function makeToday(force){
  if(!plan){renderToday();return}
  if(!force&&TODAY&&TODAY.d===dayKey()&&TODAY.plan===plan&&TODAY.o){renderToday();return}
  if(!hasAnyKey()||avail().length<4){renderToday('need');return}
+ if(!twPlan.pro()){if(!force){renderToday();return}if(twPlan.outfitsLeft()<=0){todayErr='';renderToday();$('#today').insertAdjacentHTML('beforeend','<div class="lim">'+twPlan.outfitMsg()+'</div>');return}}
  if(todayBusy)return;todayBusy=true;todayErr='';renderToday('busy');
  try{
   let w=null;try{w=await liveWeather(false);if(w)applyWx(w)}catch(e){}
@@ -2002,7 +2101,7 @@ loadProviders();afterBoot();}
 </script>
 <script>
 {
-const views=['closet','style','scents','chat','buy','settings','install'];
+const views=['closet','style','scents','chat','buy','settings','install','plans'];
 function go(v){if(!views.includes(v))v='closet';
  views.forEach(x=>document.getElementById('v-'+x).classList.toggle('on',x===v));
  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -2245,6 +2344,7 @@ async function pullAll(u){
  if(localUid&&localUid!==uid){clearLocal();dirty.clear()}
  const guest=!localUid;
  const d=await Cloud.getAll(uid);const up=[];const t=Date.now();
+ lsP('stylist-uid',uid);twPlan.setFromCloud(uid,d.meta);
  for(const [name,c] of Object.entries(COLLS)){
   const cloud=d[name].map(x=>{try{return{at:+x.at||0,obj:JSON.parse(x.json)}}catch(e){return null}}).filter(Boolean);
   const ids=new Set(cloud.map(x=>x.obj.id));
@@ -2379,6 +2479,7 @@ function renderAcct(){
    <button type="button" class="wide go" id="aCfgGo">Turn on accounts</button><p class="acctMsg" id="aCfgMsg"></p>
    <p class="hint">This only sets it up on this device. To set it up for every device, put it in the FIREBASE_CONFIG line inside the app file.</p></div>`;
  }
+ b.insertAdjacentHTML('beforeend','<div class="acctSec"><h4>Your plan</h4><p class="hint">'+(twPlan.pro()?'You\'re on <b>Pro</b>. No limits. Thanks!':'You\'re on <b>Free</b>: '+twPlan.FREE.outfits+' outfit picks a day and '+twPlan.FREE.uploads+' uploads.')+'</p>'+(twPlan.pro()?'':'<button type="button" class="small" id="aPlans">See Pro</button>')+'</div>');
  b.insertAdjacentHTML('beforeend','<div class="acctSec"><h4>Help</h4><div class="row"><button type="button" class="small" id="aTour">Show me around</button><button type="button" class="small" id="aGetApp">Get the app</button></div></div>');
  b.insertAdjacentHTML('beforeend',logSec());
 }
@@ -2394,6 +2495,7 @@ Q('#acctBody').addEventListener('click',async e=>{
  if(id==='aSignup'||id==='aLogin'){closeAcct();showAuth(id==='aSignup'?'signup':'login')}
  if(id==='aTour'){closeAcct();window.twTour&&twTour.start()}
  if(id==='aGetApp'){closeAcct();location.hash='install'}
+ if(id==='aPlans'){closeAcct();location.hash='plans'}
  if(id==='aVerify'){try{await Cloud.verify();e.target.replaceWith('Sent. Check your inbox.')}catch(err){e.target.replaceWith(authErr(err))}}
  if(id==='aNameGo'){const n=Q('#aName').value.trim();if(!n)return amsg2('#aNameMsg','Type a name.',1);
   try{await Cloud.setName(n);await Cloud.setMeta(USER.uid,{name:n});USER=Cloud.user()||USER;renderAvatar();Q('#acctTitle').textContent=n;Q('#acctIni2').textContent=initial();amsg2('#aNameMsg','Saved.')}catch(err){amsg2('#aNameMsg',authErr(err),1)}}
@@ -2513,10 +2615,11 @@ const S=[
  {v:'style',el:'#goBtn',t:'Style me',x:'You get 2–3 outfits from your own clothes, with the style name, why it works, tips and the right scent. On each look: 👍 or 👎 teaches it your taste, <b>Wore it</b> logs it, <b>Save</b> keeps it, and <b>What if…</b> swaps a piece. <b>Surprise me</b> just below picks a fresh look for you.'},
  {v:'style',el:'#today',t:'Today\'s outfit',x:'Tell it what a normal day looks like, and it picks one ready-to-wear outfit for you each day, matched to the weather.'},
  {v:'style',el:'#tripBox',t:'Packing for a trip',x:'Say where and for how long. It checks the forecast there and packs the fewest pieces for the most outfits. Your saved looks are just above.'},
- {v:'scents',el:'#v-scents .hero .two',t:'Your scents',x:'Snap your perfume or cologne bottles. It reads the label, looks it up online, and then suggests the right scent with each outfit.'},
+ {v:'scents',el:()=>twPlan.pro()?'#v-scents .hero .two':'#v-scents .proLock .hero',t:'Your scents (Pro)',x:'Snap your perfume or cologne bottles. It reads the label, looks it up online, and then suggests the right scent with each outfit.'},
  {v:'chat',el:'#rateBtn',t:'Ask your stylist',x:'Ask anything about style. <b>Rate my outfit</b>: send a mirror photo and get a score and simple fixes. <b>Haircut & beard ideas</b> works the same way.'},
  {v:'buy',el:'#buyBtn',t:'What to buy next',x:'It finds the gaps in your closet and lists the few pieces that would help most, in order. Buy number 1 first.'},
  {v:'buy',el:'.shopHero',t:'Worth buying?',x:'In a shop, snap the item (or a screenshot from a website). It says buy, maybe or skip, and what it goes with in your closet.'},
+ {v:'plans',el:'#v-plans .planGrid',t:'Free or Pro',x:()=>twPlan.pro()?'You\'re on Pro, so everything is unlocked.':'Free gives you '+twPlan.FREE.outfits+' outfit picks a day and '+twPlan.FREE.uploads+' clothing uploads. Pro ('+twPlan.PRICE+' '+twPlan.PER+') removes the limits and adds Scents.'},
  {el:'#acctBtn',t:'Your account',x:'Tap here for your account. Your closet saves to it, so you can log in on any phone or laptop. The little dot turns green when everything\'s saved.'},
  {v:'install',el:'#v-install .hero',t:'Get the app',x:'Install Threadwise on your phone and laptop so it opens like a normal app, with its own icon.'},
  {t:'You\'re all set',x:()=>hasKey()?'Start by adding a few clothes, then tap Style me. Have fun!':'Start by adding your free AI key in Settings, then add a few clothes and tap Style me.',last:true}
@@ -2530,7 +2633,7 @@ async function show(n){
  i=Math.max(0,Math.min(S.length-1,n));const s=S[i],tour=$('#tour');
  if(s.v&&location.hash!=='#'+s.v){location.hash=s.v;await raf();if(my!==seq)return}
  const d=s.el==='#statsBox'||s.el==='#tripBox'?$(s.el):null;if(d)d.open=false;
- let el=s.el?$(s.el):null;if(!visible(el))el=null;
+ let el=s.el?$(typeof s.el==='function'?s.el():s.el):null;if(!visible(el))el=null;
  if(el){el.scrollIntoView({block:'center',behavior:'instant'});await raf();if(my!==seq)return}
  $('#tourN').textContent=(i+1)+' of '+S.length;
  $('#tourT').textContent=s.t;
@@ -2571,10 +2674,35 @@ document.addEventListener('keydown',e=>{if(!on)return;
  else if(e.key==='ArrowLeft'&&i>0){e.preventDefault();show(i-1)}
  else if(e.key==='Tab'){const f=[...$('#tourCard').querySelectorAll('button')].filter(b=>!b.hidden);const a=f.indexOf(document.activeElement);
   if(e.shiftKey&&a<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&a===f.length-1){e.preventDefault();f[0].focus()}}});
-addEventListener('resize',()=>{if(on){const s=S[i],el=s.el?$(s.el):null;if(visible(el))place(el)}});
+addEventListener('resize',()=>{if(on){const s=S[i],el=s.el?$(typeof s.el==='function'?s.el():s.el):null;if(visible(el))place(el)}});
 function auto(){try{if(localStorage.getItem(DONE))return}catch(e){return}
  const blocked=['#authScreen','#splash','#acctSheet'].some(s=>{const x=$(s);return x&&!x.hidden});if(blocked)return;start()}
 return{start,auto,end};
+})();
+</script>
+<script>
+/* ================= plans page + meters ================= */
+(function(){
+const $=s=>document.querySelector(s);
+function meters(){document.querySelectorAll('[data-meter]').forEach(m=>{m.innerHTML=twPlan.meter(m.dataset.meter);const low=m.dataset.meter==='uploads'?twPlan.uploadsLeft()<=3:twPlan.outfitsLeft()<=0;m.classList.toggle('low',low);m.hidden=!m.innerHTML})}
+function page(){
+ const pro=twPlan.pro(),st=$('#planState');if(!st)return;
+ $('#proPrice').innerHTML=twPlan.PRICE+' <small>'+twPlan.PER+'</small>';
+ st.innerHTML=pro?'<b>✓ You\'re on Pro.</b> Everything is unlocked.':'You\'re on <b>Free</b>. Today: '+twPlan.outfitsLeft()+' of '+twPlan.FREE.outfits+' outfit picks left. Uploads: '+twPlan.uploadsLeft()+' of '+twPlan.FREE.uploads+' left.';
+ $('#proGo').hidden=pro;
+}
+function both(){meters();page()}
+addEventListener('tw-plan',both);addEventListener('hashchange',both);both();
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='toPlans')location.hash='plans';
+ if(b.id==='proGo'){
+  const msg=$('#proMsg'),uid=localStorage.getItem('stylist-uid');
+  if(!uid){msg.textContent='Make a free account first, so Pro is saved to you on every device. Tap the round button at the top right.';return}
+  if(!twPlan.CHECKOUT){msg.textContent='Pro is almost here. Payments open very soon.';return}
+  location.href=twPlan.CHECKOUT+(twPlan.CHECKOUT.includes('?')?'&':'?')+'client_reference_id='+encodeURIComponent(uid);
+ }
+});
 })();
 </script>
 </body>
