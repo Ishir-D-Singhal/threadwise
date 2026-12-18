@@ -1,0 +1,26 @@
+name = "threadwise-ai"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "threadwise-65892"
+# the sites allowed to use this Worker (comma separated)
+ALLOWED_ORIGINS = "https://ishir-d-singhal.github.io,http://localhost:8765"
+TEXT_MODEL = "gemini-3.8-flash"
+VISION_MODEL = "gemini-3.8-flash"
+FREE_OUTFITS_PER_DAY = "2"
+FREE_UPLOADS_TOTAL = "15"
+# safety caps on all AI requests a day (chat, rate my outfit, buy advice...), so one person can't run up your bill
+FREE_CALLS_PER_DAY = "40"
+PRO_CALLS_PER_DAY = "300"
+
+# the Gemini key is a secret, never put it in this file:
+#   npx wrangler secret put GEMINI_KEY
+
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "Usage"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Usage"]

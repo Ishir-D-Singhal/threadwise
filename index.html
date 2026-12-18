@@ -31,6 +31,19 @@
    Free: 2 outfit picks a day, 15 clothing uploads in total, no Scents.
    Pro: no limits. Pro is switched on by setting  plan: "pro"  (and optionally proUntil: <date in ms>)
    on the user's  users/{uid}  document in Firebase. Users can't set it themselves (see Firestore rules). */
+/* light / dark: 'auto' follows the phone or computer */
+window.twTheme=(function(){
+ const K='tw-theme',root=document.documentElement;
+ const get=()=>{try{const v=localStorage.getItem(K);return v==='light'||v==='dark'?v:'auto'}catch(e){return'auto'}};
+ const apply=()=>{const v=get();if(v==='auto')delete root.dataset.theme;else root.dataset.theme=v};
+ apply();
+ const dark=()=>{const v=get();return v==='dark'||(v==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+ function set(v){try{if(v==='auto')localStorage.removeItem(K);else localStorage.setItem(K,v)}catch(e){}apply();dispatchEvent(new Event('tw-theme'))}
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>dispatchEvent(new Event('tw-theme')));
+ return{get,set,dark};
+})();
+/* Threadwise AI: the address of your Cloudflare Worker. Empty = users bring their own AI key. */
+window.TW_AI_URL='';
 window.twPlan=(function(){
  const PRICE='$4.99',PER='a month';
  const CHECKOUT='';          // paste your Stripe Payment Link here to switch on payments
@@ -44,11 +57,12 @@ window.twPlan=(function(){
  return{PRICE,PER,CHECKOUT,FREE,pro,changed,
   outfitsLeft:()=>pro()?Infinity:Math.max(0,FREE.outfits-get().outfits),
   uploadsLeft:()=>pro()?Infinity:Math.max(0,FREE.uploads-get().uploads),
-  useOutfit(){if(!pro()){const u=get();u.outfits++;put(u)}},
-  useUpload(){if(!pro()){const u=get();u.uploads++;put(u)}},
+  useOutfit(){if(!pro()&&window.twLastVia!=='tw'){const u=get();u.outfits++;put(u)}},
+  useUpload(){if(!pro()&&window.twLastVia!=='tw'){const u=get();u.uploads++;put(u)}},
+  sync(s){if(!s||typeof s!=='object')return;const u=get();u.outfits=+s.outfits||0;u.uploads=+s.uploads||0;put(u)},
   setFromCloud(uid,meta){try{localStorage.setItem('tw-plan',JSON.stringify({uid,plan:meta&&meta.plan==='pro'?'pro':'free',until:meta&&+meta.proUntil||0}))}catch(e){}changed()},
   outfitMsg:()=>`You've used today's ${FREE.outfits} free outfit picks. More tomorrow, or ${more} for unlimited.`,
-  uploadMsg:()=>`You've added ${FREE.uploads} pieces, the most on the Free plan. ${more} to keep adding.`,
+  uploadMsg:()=>`You've used all ${FREE.uploads} free uploads. ${more} to keep adding clothes.`,
   meter(k){if(pro())return'';if(k==='uploads'){const l=Math.max(0,FREE.uploads-get().uploads);return`<span>Free plan: ${l} of ${FREE.uploads} uploads left.</span> ${more}`}
    const l=Math.max(0,FREE.outfits-get().outfits);return`<span>Free plan: ${l} of ${FREE.outfits} outfit picks left today.</span> ${more}`}
  };
@@ -533,7 +547,7 @@ img,svg,canvas,video{max-width:100%}
 .instGrid{display:grid;gap:12px}
 .instCard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 18px;box-shadow:var(--shadow)}
 .instCard.you{border:2px solid var(--plum)}
-.instCard h4{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:800 19px/1.2 Syne,sans-serif}
+.instCard h4{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;font:800 19px/1.2 Syne,sans-serif}
 .instCard h4 svg{width:26px;height:26px;flex:none}
 .instCard h4 em{font:600 12px Inter,sans-serif;font-style:normal;background:var(--acc);color:var(--plum);border-radius:999px;padding:3px 10px;margin-left:auto;white-space:nowrap}
 .instCard ol{margin:0;padding-left:20px}
@@ -591,6 +605,73 @@ body.free #v-scents .proLock{display:block;grid-column:1/-1;max-width:560px}
 .planCard .go{margin-top:14px}
 .planNow{margin-top:12px;font-weight:700}
 @media (min-width:960px){.planGrid{grid-template-columns:1fr 1fr}}
+
+/* ================= Go Pro + Get the app, always in reach ================= */
+.topPro,.topApp{display:inline-flex;align-items:center;gap:6px;min-height:40px;border-radius:999px;text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.topPro{background:var(--acc);color:var(--plum);padding:0 14px}
+.topPro svg{width:16px;height:16px}
+.topApp{background:#3a1532;color:#f3dbe6;padding:0 11px}
+.topApp svg{width:18px;height:18px}
+.topApp span{display:none}
+.topPro:hover{filter:brightness(1.06)}.topApp:hover{background:#4a1d40;color:#fff}
+body:not(.free) .onlyFree{display:none!important}
+@media (display-mode: standalone){.getApp{display:none!important}}
+nav .navX{display:none}
+@media (max-width:959px){.top{gap:8px}.top .brand{font-size:16px;min-width:0}.top .brand .mk{width:24px;height:24px}.topR{gap:6px}.topPro{padding:0 12px;font-size:13px}.topApp{padding:0 10px}}
+@media (max-width:389px){.top{padding-left:12px;padding-right:12px}.top .brand{font-size:14px}.topPro svg{display:none}.topPro{padding:0 11px}}
+@media (min-width:960px){
+ .topApp span{display:inline}.topApp{padding:0 14px}
+ nav .navX{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:14px;padding-top:14px;border-top:1px solid rgb(255 180 207/.15)}
+ nav .navPro{color:var(--acc)}
+ nav .navPro svg{fill:currentColor}
+}
+
+/* ================= AI key reminder ================= */
+.keyNudge{display:flex;align-items:center;gap:12px;margin:14px 16px 0;padding:12px 14px;border-radius:16px;background:#fff3c4;color:#3d2a00;border:1px solid #e7cf6a;font-size:14px;line-height:1.4}
+.keyNudge span{flex:1}
+.keyNudge a{flex:none;background:var(--plum);color:#fff6f9;text-decoration:none;font-weight:700;border-radius:999px;padding:9px 14px;white-space:nowrap}
+@media (min-width:960px){.keyNudge{max-width:1376px;margin:24px auto 0;width:calc(100% - 2*var(--gut))}}
+
+/* ================= Threadwise AI on ================= */
+.keybox.adv>summary{font:700 15px/1.3 Inter,sans-serif;color:#f3dbe6}
+.setBtns button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:8px;padding-right:8px}
+.aiOn{display:grid;gap:4px;background:rgb(217 255 63/.1);border:1px solid rgb(217 255 63/.35);border-radius:22px;padding:16px 18px;margin-bottom:16px;color:#fff6f9}
+.aiOn b{font:800 18px/1.25 Syne,sans-serif;color:var(--acc)}
+.aiOn span{color:#f3dbe6}
+.aiOn .go{margin-top:10px}
+
+/* ================= light / dark switch ================= */
+.themePick{display:grid;gap:8px;margin-bottom:4px}
+.themeLbl{font-weight:600;font-size:14px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:999px;background:light-dark(#f4e6ec,#24111f);border:1px solid var(--line)}
+.seg button{min-height:44px;padding:0 8px;background:transparent;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;margin:0}
+.seg button svg{width:17px;height:17px;flex:none}
+.seg button.on{background:var(--plum);color:var(--acc);box-shadow:0 2px 8px -2px rgb(var(--tint)/.4)}
+.acctSec .themePick{margin:0}
+.topTheme{width:40px;min-height:40px;height:40px;padding:0!important;display:grid;place-items:center;border-radius:50%}
+.topTheme svg{width:19px;height:19px;grid-area:1/1}
+.topTheme .icMoon,.topTheme.isDark .icSun{display:none}.topTheme.isDark .icMoon{display:block}
+@media (max-width:959px){.topTheme{display:none}}
+/* light-mode fixes for parts that sit on the page (not on the plum panels) */
+.aiOn{background:light-dark(#f4fbd9,rgb(217 255 63/.1));border-color:light-dark(#cfe68a,rgb(217 255 63/.35));color:var(--ink)}
+.aiOn b{color:light-dark(var(--plum),var(--acc))}
+.aiOn span{color:var(--mute)}
+.keybox.adv>summary{color:var(--ink)}
+.planMeter{color:var(--mute)}
+.planMeter a{color:light-dark(var(--plum),var(--acc));text-decoration:underline}
+.planMeter.low{color:var(--ink)}
+.hero .planMeter{color:#e6c6d5}.hero .planMeter a{color:var(--acc)}.hero .planMeter.low{color:#fff6f9}
+.planCard:not(.pro) li::before{color:light-dark(#4d7a00,var(--acc))}
+.instCard.you{border-color:light-dark(var(--plum),var(--acc))}
+
+/* ================= Continue with Google ================= */
+.gBtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:999px;font:600 16px Inter,sans-serif;margin:0 0 6px}
+.gBtn:hover{background:#f7f8f8}
+.gBtn:disabled{opacity:.7}
+.gLogo{width:20px;height:20px;flex:none}
+.orLine{display:flex;align-items:center;gap:12px;margin:12px 0 14px;color:#e6c6d5;font-size:14px}
+.orLine::before,.orLine::after{content:'';flex:1;height:1px;background:rgb(255 180 207/.25)}
+.acctSec .gBtn{margin:12px 0 0}
 </style>
 <script>
 /* problem log: kept only on this device, never sent anywhere */
@@ -602,9 +683,10 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
 </head>
 <body>
 <div class="app">
- <div class="top"><h1 class="brand"><svg class="mk" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><g transform="translate(0 22)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M214 108c0-22 18-38 42-38s44 16 44 42c0 34-44 38-44 58v26" stroke="#d9ff3f" stroke-width="32"/><path d="M256 196 96 316h320z" stroke="#d9ff3f" stroke-width="32"/><path d="M146 386h220" stroke="#ffb4cf" stroke-width="22" stroke-linecap="butt" stroke-dasharray="28 20"/></g></svg>threadwise</h1><div class="topR"><button type="button" id="toKey">AI keys</button><button type="button" id="acctBtn" class="avatar" aria-label="Your account"><span id="acctIni">?</span><i id="syncDot" class="dot"></i></button></div></div>
+ <div class="top"><h1 class="brand"><svg class="mk" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><g transform="translate(0 22)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M214 108c0-22 18-38 42-38s44 16 44 42c0 34-44 38-44 58v26" stroke="#d9ff3f" stroke-width="32"/><path d="M256 196 96 316h320z" stroke="#d9ff3f" stroke-width="32"/><path d="M146 386h220" stroke="#ffb4cf" stroke-width="22" stroke-linecap="butt" stroke-dasharray="28 20"/></g></svg>threadwise</h1><div class="topR"><button type="button" class="topTheme" id="themeBtn" aria-label="Switch to dark mode" title="Light or dark"><svg class="icSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="icMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><a href="#install" class="topApp getApp" aria-label="Get the app" title="Get the app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span>Get the app</span></a><a href="#plans" class="topPro onlyFree"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.7 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7l-5.8 3.4 1.5-6.5-5-4.4 6.6-.6z"/></svg>Go Pro</a><button type="button" id="acctBtn" class="avatar" aria-label="Your account"><span id="acctIni">?</span><i id="syncDot" class="dot"></i></button></div></div>
  <div class="syncBanner" id="syncBanner" hidden><span>Your closet was changed on another device.</span><button type="button" id="syncRefresh">Refresh</button></div>
 
+ <div class="keyNudge" id="keyNudge" hidden><span><b>One step left:</b> switch on the free AI so the stylist can read your photos.</span><a href="#settings">Set it up</a></div>
  <section class="view" id="v-closet">
  <div class="side">
   <div class="hero">
@@ -782,6 +864,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
  </section>
 
  <section class="view" id="v-settings">
+  <div class="aiOn" id="aiOn" hidden aria-live="polite"></div>
   <div class="card">
    <details class="keybox" id="keybox" open>
     <summary>AI services <span id="keyState">· none saved</span></summary>
@@ -792,6 +875,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
    </details>
   </div>
   <div class="pad">
+   <div class="themePick"><span class="themeLbl" id="thLbl1">Appearance</span><div class="seg" role="radiogroup" aria-labelledby="thLbl1"><button type="button" role="radio" data-theme-set="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>Auto</button><button type="button" role="radio" data-theme-set="light"><svg class="icSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light</button><button type="button" role="radio" data-theme-set="dark"><svg class="icMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Dark</button></div></div>
    <button class="ghost" id="demo" type="button">Load a sample wardrobe to try it</button>
    <button type="button" class="ghost" id="toPlans" style="width:100%;margin-top:12px">Free or Pro</button>
    <div class="setBtns"><button type="button" class="ghost" id="toInstall">Get the app</button><button type="button" class="ghost" id="tourAgain">Show me around</button></div>
@@ -853,8 +937,13 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;add('Unhandled: '+(r&
  <a href="#scents" data-v="scents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="9" width="12" height="12" rx="3"/><path d="M10 9V5h4v4M9 3h6"/></svg>Scents</a>
  <a href="#chat" data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Ask</a>
  <a href="#buy" data-v="buy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Buy</a>
- <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 2 2"/></svg>Key</a>
-</div></nav>
+ <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+</div>
+ <div class="navX">
+  <a href="#plans" data-v="plans" class="navPro onlyFree"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.7 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7l-5.8 3.4 1.5-6.5-5-4.4 6.6-.6z"/></svg>Go Pro</a>
+  <a href="#install" data-v="install" class="getApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Get app</a>
+ </div>
+</nav>
 
 <div class="sheet" id="scSheet" hidden role="dialog" aria-modal="true" aria-labelledby="scT">
  <div class="sheetIn">
@@ -1134,7 +1223,7 @@ async function addFiles(files){
  upRun=true;try{while(upQ.length)await addFilesNow(upQ.splice(0))}finally{upRun=false}
 }
 async function addFilesNow(files){
- if(!hasAnyKey()){$('#upStatus').textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(!hasAnyKey()){$('#upStatus').textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  if(twPlan.uploadsLeft()<=0){$('#upStatus').innerHTML='<div class="lim">'+twPlan.uploadMsg()+'</div>';return}
  const bar=$('#upBar');bar.hidden=false;let added=0;
  for(let n=0;n<files.length;n++){
@@ -1142,13 +1231,12 @@ async function addFilesNow(files){
   $('#upStatus').textContent=`Reading photo ${n+1} of ${files.length}…`;bar.firstChild.style.width=(n/files.length*100)+'%';
   try{
    const bm=await loadBitmap(files[n]);const blob=await toBlob(bm,1280,.85);
-   const res=await sample.json(CAT_PROMPT,{images:[blob],modelTier:'default'});
+   const res=await sample.json(CAT_PROMPT,{images:[blob],modelTier:'default',meter:'upload'});twPlan.useUpload();
    for(const r of (res&&res.items)||[]){
     const it={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:String(r.name||'Unnamed piece').slice(0,80),
      category:CATS.includes(r.category)?r.category:'accessory',type:String(r.type||'').slice(0,40),design:String(r.design||'').slice(0,160),color:String(r.color||''),hex:String(r.hex||''),pattern:String(r.pattern||''),material:String(r.material||''),fit:String(r.fit||''),
      formality:Math.max(1,Math.min(5,+r.formality||3)),styles:(Array.isArray(r.styles)?r.styles:[]).map(String).slice(0,3),seasons:(Array.isArray(r.seasons)?r.seasons:[]).map(String),img:crop(bm,r.box)};fixColor(it,bm,r.box);
-    if(twPlan.uploadsLeft()<=0)break;
-    items.push(it);added++;twPlan.useUpload();renderGrid();persist(it);
+    items.push(it);added++;renderGrid();persist(it);
    }
   }catch(e){
    if(e&&e.code==='too_big'){twLog&&twLog('Skipped a photo over 40 MB');continue}
@@ -1183,14 +1271,14 @@ $('#sidesAdd').addEventListener('click',async()=>{
  const st=$('#upStatus'),btn=$('#sidesAdd');
  const chosen=sideFiles.map((f,i)=>f&&{f,side:SIDE_NAMES[i]}).filter(Boolean);
  if(!chosen.length){st.textContent='Add at least the front photo first.';return}
- if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  if(!sample||!canImg){st.textContent='The stylist isn\'t available right now. Try again in a moment.';return}
  if(twPlan.uploadsLeft()<=0){st.innerHTML='<div class="lim">'+twPlan.uploadMsg()+'</div>';return}
  btn.disabled=true;btn.textContent='Reading…';st.textContent=chosen.length>1?`Reading ${chosen.length} sides of your piece…`:'Reading your piece…';
  try{
   const bms=await Promise.all(chosen.map(c=>loadBitmap(c.f)));
   const blobs=await Promise.all(bms.map(b=>toBlob(b,1280,.85)));
-  const r=await sample.json(multiPrompt(chosen),{images:blobs,modelTier:'default'});
+  const r=await sample.json(multiPrompt(chosen),{images:blobs,modelTier:'default',meter:'upload'});
   const x=r&&r.item;if(!x||!x.name)throw{code:'parse'};
   const ord=['front','back','side','detail'],rank=s=>{const i=ord.indexOf(s);return i<0?9:i};
   let views=(Array.isArray(r.views)?r.views:[]).map(v=>({p:Math.round(+v.photo)-1,side:String(v.side||'').toLowerCase(),box:v.box})).filter(v=>v.p>=0&&v.p<bms.length);
@@ -1260,13 +1348,13 @@ $('#ask').addEventListener('submit',async e=>{
  const st=$('#askStatus');
  if(!occ){st.textContent='Tell me where you\'re going first.';$('#occ').focus();return}
  if(items.length<2){st.textContent='Add a few pieces of clothing first (or load the sample wardrobe).';return}
- if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  if(twPlan.outfitsLeft()<=0){st.innerHTML='<div class="lim">'+twPlan.outfitMsg()+'</div>';return}
  try{localStorage.setItem('closet-ask',JSON.stringify({occ:typed,wx:$('#wx').value,vibe:$('#vibe').value}))}catch(e){}
  if(busy)busy.abort();busy=new AbortController();
  const btn=$('#goBtn');btn.disabled=true;btn.textContent='Styling…';st.textContent='Going through your wardrobe…';
  try{
-  let r=await sample.json(stylePrompt(occ,$('#wx').value,$('#vibe').value),{modelTier:'complex',signal:busy.signal,cache:false});r=await checkOutfits(r,occ,busy.signal);
+  let r=await sample.json(stylePrompt(occ,$('#wx').value,$('#vibe').value),{modelTier:'complex',signal:busy.signal,cache:false,meter:'outfit'});r=await checkOutfits(r,occ,busy.signal);
   showResults(r,occ);twPlan.useOutfit();st.textContent='';
  }catch(err){
   st.innerHTML='<span class="err">'+esc(errMsg(err))+'</span>';
@@ -1276,13 +1364,13 @@ $('#surpriseBtn').addEventListener('click',async()=>{
  const st=$('#askStatus'),btn=$('#surpriseBtn');
  const pool=items.filter(i=>['top','outerwear','bottom','shoes','suit'].includes(i.category));
  if(items.length<3||!pool.length){st.textContent='Add a few pieces of clothing first (or load the sample wardrobe).';return}
- if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(typeof hasAnyKey==='function'&&!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  if(!sample){st.textContent='The stylist isn\'t available right now. Try again in a moment.';return}
  if(twPlan.outfitsLeft()<=0){st.innerHTML='<div class="lim">'+twPlan.outfitMsg()+'</div>';return}
  const star=pool[Math.floor(Math.random()*pool.length)];
  const occ=`SURPRISE ME. There's no set occasion. Build a fresh, stylish look around his "${star.name}" (id ${star.id}) that he probably wouldn't put together himself, but that still looks good and up to date: nothing weird, clashing or costume-like. Then say which everyday occasion it suits best, e.g. "Perfect for brunch or a casual date". Give 1 or 2 outfits only.`;
  btn.disabled=true;btn.textContent='Picking something…';st.textContent=`Building a look around your ${star.name}…`;
- try{let r=await sample.json(stylePrompt(occ,$('#wx').value,''),{modelTier:'complex',cache:false});r=await checkOutfits(r,occ);showResults(r,'a surprise look');twPlan.useOutfit();st.textContent=''}
+ try{let r=await sample.json(stylePrompt(occ,$('#wx').value,''),{modelTier:'complex',cache:false,meter:'outfit'});r=await checkOutfits(r,occ);showResults(r,'a surprise look');twPlan.useOutfit();st.textContent=''}
  catch(err){st.innerHTML='<span class="err">'+esc(typeof errMsg==='function'?errMsg(err):(err&&err.code==='rate_limited'?'The stylist is busy. Wait a minute and try again.':'Something went wrong. Try again.'))+'</span>'}
  finally{btn.disabled=false;btn.textContent='Surprise me'}
 });
@@ -1337,7 +1425,7 @@ try{const b=JSON.parse(localStorage.getItem('closet-buys')||'null');if(b)showBuy
 $('#buyBtn').addEventListener('click',async()=>{
  const st=$('#buyStatus'),btn=$('#buyBtn');
  if(items.length<3){st.textContent='Add at least a few pieces first (or load the sample wardrobe).';return}
- if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  btn.disabled=true;btn.textContent='Thinking…';st.textContent='Checking what you have and what\'s missing…';
  try{const r=await sample.json(buyPrompt(),{modelTier:'complex',cache:false});showBuys(r);st.textContent='';try{localStorage.setItem('closet-buys',JSON.stringify(r))}catch(e){}}
  catch(err){st.innerHTML='<span class="err">'+esc(errMsg(err))+'</span>'}
@@ -1383,17 +1471,32 @@ const PROVIDERS=[
 const PS={},LIVE={},lastUsed={};
 PROVIDERS.forEach(p=>{PS[p.id]={key:'',vision:p.vision[0]?p.vision[0][0]:'',text:p.text[0][0]};LIVE[p.id]={vision:[],text:[]}});
 const LSP='closet-ai-v1',RETIRED=/llama-4|llama-3\.3-70b|llama-3\.1-8b|kimi-k2|qwen3-32b/i;
-const hasAnyKey=()=>PROVIDERS.some(p=>PS[p.id].key);
+const hasOwnKey=()=>PROVIDERS.some(p=>PS[p.id].key);
+/* Threadwise AI (your Worker): on for anyone logged in once TW_AI_URL is set */
+const twAI=()=>!!(window.TW_AI_URL&&window.twSignedIn&&twSignedIn());
+window.twAIOn=twAI;
+const TWP={id:'tw',name:'Threadwise AI',tok:'max_tokens',vision:[['auto','']],text:[['auto','']]};
+PS.tw={key:'',vision:'auto',text:'auto'};
+const twBase=()=>String(window.TW_AI_URL).replace(/\/+$/,'')+'/v1';
+async function twTok(){const t=window.twIdToken&&await twIdToken();if(!t)throw{code:'login'};return t}
+function twUsage(res){try{const u=res.headers.get('X-TW-Usage');if(u)twPlan.sync(JSON.parse(u))}catch(e){}}
+const aiList=kind=>[...PROVIDERS.filter(p=>PS[p.id].key&&p[kind].length),...(twAI()?[TWP]:[])];
+async function chatFetch(p,payload,signal,meter){
+ const tw=p.id==='tw';
+ const res=await tfetch((tw?twBase():p.base)+'/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(tw?await twTok():PS[p.id].key),...(tw&&meter?{'X-TW-Meter':meter}:{})},body:JSON.stringify(payload)});
+ window.twLastVia=tw?'tw':'own';if(tw)twUsage(res);return res;
+}
+const hasAnyKey=()=>hasOwnKey()||twAI();
 window.stylistHasKey=hasAnyKey;
-const saveP=()=>{try{localStorage.setItem(LSP,JSON.stringify(PS))}catch(e){}};
+const saveP=()=>{try{const o={...PS};delete o.tw;localStorage.setItem(LSP,JSON.stringify(o))}catch(e){}};
 function errMsg(e){const c=e&&e.code,m=e&&e.message?String(e.message).slice(0,150):'',who=e&&e.provider?e.provider+': ':'';
- if(!['no_key','slow','too_big','no_vision'].includes(c)&&window.twLog)twLog('AI problem: '+(c||'unknown')+(who?' from '+who.slice(0,-2):'')+(m?' ('+m+')':''));
- return c==='no_key'?'Add a free AI key first (Key tab).':c==='no_vision'?'None of your saved services can read photos. Add a Gemini, Groq or OpenRouter key in the Key tab.'
- :c==='rate_limited'?who+'hit its free limit, and no other saved service could take over. Wait a minute, or add another free key in the Key tab.'
- :c==='bad_key'?who+'the key was rejected. Check it in the Key tab.'
- :c==='model'?who+'can\'t use that model'+(m?' ("'+m+'")':'')+'. Pick another in the Key tab.'
+ if(!['no_key','slow','too_big','no_vision','plan','login'].includes(c)&&window.twLog)twLog('AI problem: '+(c||'unknown')+(who?' from '+who.slice(0,-2):'')+(m?' ('+m+')':''));
+ return c==='plan'?(m||'You\'ve reached your plan\'s limit.'):c==='login'?'Please log in again to use the stylist.':c==='no_key'?'Add a free AI key first (Settings).':c==='no_vision'?'None of your saved services can read photos. Add a Gemini, Groq or OpenRouter key in Settings.'
+ :c==='rate_limited'?who+'hit its free limit, and no other saved service could take over. Wait a minute, or add another free key in Settings.'
+ :c==='bad_key'?who+'the key was rejected. Check it in Settings.'
+ :c==='model'?who+'can\'t use that model'+(m?' ("'+m+'")':'')+'. Pick another in Settings.'
  :c==='network'?(navigator.onLine===false?'You\'re offline. Connect to the internet and try again.':'Couldn\'t reach the AI service. Check your internet connection.')
- :c==='timeout'?who+'took too long to answer. Try again, or pick a faster model in the Key tab.'
+ :c==='timeout'?who+'took too long to answer. Try again, or pick a faster model in Settings.'
  :c==='slow'?'That\'s a lot of AI requests in one minute. Wait a few seconds and try again (this protects your free AI limits).'
  :c==='too_big'?'That photo is too big (over 40 MB). Use a normal photo or a screenshot of it.'
  :c==='parse'?'The AI gave a garbled answer. Try again.':who+'something went wrong'+(m?' ("'+m+'")':'. Try again.')}
@@ -1401,13 +1504,15 @@ const blobURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(
 async function readErr(res){
  let m='',code='';try{let j=await res.json();if(Array.isArray(j))j=j[0];const e=(j&&j.error)||{};m=e.message||'';code=String(e.code||e.status||'')}catch(e){}
  const isModel=res.status===404||/model/i.test(code)||/model.*(not exist|not found|decommission|deprecat|access|terms|blocked|permission|not supported|not available|no endpoints)|does not support|must be a string|no endpoints found/i.test(m);
+ if(/^limit_|^pro_only$/.test(code))return{status:res.status,code:'plan',message:m};
+ if(code==='login')return{status:res.status,code:'login',message:m};
+ if(code==='busy')return{status:res.status,code:'rate_limited',message:m};
  return{status:res.status,code:(res.status===401||res.status===403)?'bad_key':(res.status===429||/RESOURCE_EXHAUSTED|quota|rate limit/i.test(code+' '+m))?'rate_limited':isModel?'model':'http',message:m||('HTTP '+res.status)};
 }
-async function callOnce(p,model,content,signal){
+async function callOnce(p,model,content,signal,meter){
  let res;
- try{res=await tfetch(p.base+'/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+PS[p.id].key},
-  body:JSON.stringify({model,messages:[{role:'user',content}],temperature:Array.isArray(content)?.2:.85,[p.tok]:8192})})}
- catch(e){if(e&&e.name==='AbortError')throw e;throw{code:e&&e.code==='timeout'?'timeout':'network'}}
+ try{res=await chatFetch(p,{model,messages:[{role:'user',content}],temperature:Array.isArray(content)?.2:.85,[p.tok]:8192},signal,meter)}
+ catch(e){if(e&&(e.name==='AbortError'||e.code==='login'))throw e;throw{code:e&&e.code==='timeout'?'timeout':'network'}}
  if(!res.ok)throw await readErr(res);
  const j=await res.json();let t=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
  if(Array.isArray(t))t=t.map(x=>x&&x.text||'').join('');t=String(t||'');
@@ -1415,11 +1520,11 @@ async function callOnce(p,model,content,signal){
  const i=t.indexOf('{'),k=t.lastIndexOf('}');if(i<0||k<i)throw{code:'parse'};
  try{return JSON.parse(t.slice(i,k+1))}catch(e){throw{code:'parse'}}
 }
-async function aiJSON(prompt,{images,signal}={}){
+async function aiJSON(prompt,{images,signal,meter}={}){
  const kind=images&&images.length?'vision':'text';
  if(!hasAnyKey())throw{code:'no_key'};
  aiGate();
- const list=PROVIDERS.filter(p=>PS[p.id].key&&p[kind].length);
+ const list=aiList(kind);
  if(!list.length)throw{code:'no_vision'};
  const urls=kind==='vision'?await Promise.all(images.map(blobURL)):null;
  const content=kind==='vision'?[{type:'text',text:prompt},...urls.map(u=>({type:'image_url',image_url:{url:u}}))]:prompt;
@@ -1428,10 +1533,10 @@ async function aiJSON(prompt,{images,signal}={}){
   const def=p[kind][0][0];let model=PS[p.id][kind]||def;
   try{
    let r;
-   try{r=await callOnce(p,model,content,signal)}
-   catch(e){if(e&&e.code==='model'&&model!==def){PS[p.id][kind]=model=def;saveP();renderProviders();r=await callOnce(p,model,content,signal)}else throw e}
+   try{r=await callOnce(p,model,content,signal,meter)}
+   catch(e){if(e&&e.code==='model'&&model!==def&&p.id!=='tw'){PS[p.id][kind]=model=def;saveP();renderProviders();r=await callOnce(p,model,content,signal,meter)}else throw e}
    lastUsed[kind]=p.name;showKeyState();return r;
-  }catch(e){if(e&&e.name==='AbortError')throw e;last={...e,provider:p.name}}
+  }catch(e){if(e&&(e.name==='AbortError'||e.code==='plan'))throw e;last={...e,provider:p.id==='tw'?'':p.name}}
  }
  throw last;
 }
@@ -1472,7 +1577,7 @@ function loadProviders(){
  try{const s=JSON.parse(localStorage.getItem(LSP)||'null');if(s)for(const p of PROVIDERS)if(s[p.id])for(const k of ['key','vision','text'])if(s[p.id][k])PS[p.id][k]=String(s[p.id][k])}catch(e){}
  try{const g=JSON.parse(localStorage.getItem('closet-groq')||'null');if(g&&g.key&&!PS.groq.key){PS.groq.key=String(g.key);if(g.vision)PS.groq.vision=String(g.vision);if(g.text)PS.groq.text=String(g.text);saveP()}}catch(e){}
  for(const p of PROVIDERS)for(const k of ['vision','text'])if(RETIRED.test(PS[p.id][k]||'')&&p[k].length){PS[p.id][k]=p[k][0][0];saveP()}
- renderProviders();showKeyState();if(!hasAnyKey())$('#keybox').open=true;
+ renderProviders();showKeyState();
  refreshLive();
 }
 $('#gsave').addEventListener('click',()=>{
@@ -1492,27 +1597,32 @@ async function aiText(messages,{vision=false,signal}={}){
  if(!hasAnyKey())throw{code:'no_key'};
  aiGate();
  const kind=vision?'vision':'text';
- const list=PROVIDERS.filter(p=>PS[p.id].key&&p[kind].length);
+ const list=aiList(kind);
  if(!list.length)throw{code:vision?'no_vision':'no_key'};
  let last;
  for(const p of list){
   const model=PS[p.id][kind]||p[kind][0][0];
   try{
    let res;
-   try{res=await tfetch(p.base+'/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+PS[p.id].key},body:JSON.stringify({model,messages,temperature:.7,[p.tok]:4096})})}
-   catch(e){if(e&&e.name==='AbortError')throw e;throw{code:e&&e.code==='timeout'?'timeout':'network'}}
+   try{res=await chatFetch(p,{model,messages,temperature:.7,[p.tok]:4096},signal)}
+   catch(e){if(e&&(e.name==='AbortError'||e.code==='login'))throw e;throw{code:e&&e.code==='timeout'?'timeout':'network'}}
    if(!res.ok)throw await readErr(res);
    const j=await res.json();let t=j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
    if(Array.isArray(t))t=t.map(x=>x&&x.text||'').join('');t=String(t||'').replace(/<think>[\s\S]*?<\/think>/gi,'');
    const te=t.lastIndexOf('</think>');if(te>=0)t=t.slice(te+8);
    if(!t.trim())throw{code:'parse'};
    lastUsed[kind]=p.name;showKeyState();return t.trim();
-  }catch(e){if(e&&e.name==='AbortError')throw e;last={...e,provider:p.name}}
+  }catch(e){if(e&&(e.name==='AbortError'||e.code==='plan'))throw e;last={...e,provider:p.id==='tw'?'':p.name}}
  }
  throw last;
 }
 async function webLookupJSON(prompt){
  aiGate();aiTimes.pop();
+ if(twAI()&&!PS.gemini.key&&!PS.groq.key){try{
+  const res=await tfetch(twBase()+'/search',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await twTok()},body:JSON.stringify({prompt})});
+  window.twLastVia='tw';twUsage(res);
+  if(res.ok){const j=await res.json();const data=parseLoose(j.text);if(data){lastUsed.text='Threadwise AI';showKeyState();return{data,sources:Array.isArray(j.sources)?j.sources.slice(0,6):[],how:'Searched online with Google'}}}
+ }catch(e){}}
  if(PS.gemini.key){try{
   aiTimes.push(Date.now());const model=PS.gemini.text||'gemini-3.8-flash';
   const res=await tfetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':PS.gemini.key},
@@ -1557,7 +1667,7 @@ let scBusy=false;
 async function scFromPhoto(f){if(!f||scBusy)return;scBusy=true;try{await scFromPhotoNow(f)}finally{scBusy=false}}
 async function scFromPhotoNow(f){
  const st=$('#scStatus');
- if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  st.textContent='Reading the label…';
  let bm;try{bm=await loadBitmap(f)}catch(e){st.textContent=e&&e.code==='too_big'?errMsg(e):'Couldn\'t open that photo. Try another one.';return}
  let r=null;try{r=await sample.json(SC_ID_PROMPT,{images:[await toBlob(bm,1280,.85)]})}catch(e){st.innerHTML='<span class="err">'+esc(errMsg(e))+'</span>'}
@@ -1582,7 +1692,7 @@ $('#scQ').addEventListener('submit',async e=>{
  e.preventDefault();const st=$('#scStatus'),btn=$('#scGo');
  const brand=$('#scBrand').value.trim(),name=$('#scName').value.trim();
  if(!name&&!brand){st.textContent='Tell me at least the brand or the name.';return}
- if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';$('#keybox').open=true;return}
+ if(!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';location.hash='settings';return}
  const s={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),brand,name,conc:$('#scConc').value,note:$('#scNote').value.trim(),img:(scDraft&&scDraft.img)||'',added:Date.now()};
  btn.disabled=true;btn.textContent='Looking it up…';st.textContent=`Searching online for ${scTitle(s)}…`;
  try{await lookupScent(s);st.textContent=`Saved ${scTitle(s)}.`}
@@ -1617,7 +1727,7 @@ $('#scSheet').addEventListener('click',e=>{if(e.target.id==='scSheet')closeScent
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scOpen)closeScent()});
 $('#scDel').addEventListener('click',()=>{const s=scOpen;if(!s)return;SC=SC.filter(x=>x!==s);scOpen=null;saveSC();renderScents();$('#scSheet').hidden=true;document.body.style.overflow=''});
 $('#scRe').addEventListener('click',async()=>{const s=scOpen,b=$('#scRe');if(!s)return;
- if(!hasAnyKey()){$('#scBody').insertAdjacentHTML('afterbegin','<p class="err">Add a free AI key first (Key tab).</p>');return}
+ if(!hasAnyKey()){$('#scBody').insertAdjacentHTML('afterbegin','<p class="err">Add a free AI key first (Settings).</p>');return}
  b.disabled=true;b.textContent='Searching…';
  try{await lookupScent(s);saveSC();renderScents();if(scOpen===s){$('#scBody').innerHTML=scentBody(s);$('#scSub').textContent=[s.brand,s.conc,s.ref&&s.ref.year].filter(Boolean).join(' · ')}}
  catch(err){if(scOpen===s)$('#scBody').insertAdjacentHTML('afterbegin','<p class="err">'+esc(errMsg(err))+'</p>')}
@@ -1677,7 +1787,7 @@ ${scentBlock()||'HIS FRAGRANCES: none saved yet.'}
 $('#chatForm').addEventListener('submit',async e=>{
  e.preventDefault();if(chatBusy)return;
  let text=$('#chatIn').value.trim();if(!text&&!chatFile)return;
- if(!hasAnyKey()){CH.push({role:'assistant',text:'Add a free AI key first (Key tab), then ask me again.',err:true});renderChat();return}
+ if(!hasAnyKey()){CH.push({role:'assistant',text:'Add a free AI key first (Settings), then ask me again.',err:true});renderChat();return}
  chatBusy=true;$('#chatSend').disabled=true;
  let imgURL=null,thumb=null;
  if(chatFile){try{const bm=await loadBitmap(chatFile);imgURL=await blobURL(await toBlob(bm,1024,.82));thumb=await blobURL(await toBlob(bm,240,.7))}catch(err){}}
@@ -1955,7 +2065,7 @@ function renderToday(state){
   <div class="wrow" style="display:flex;gap:8px"><input type="text" id="usualIn" maxlength="100" placeholder="Or describe it, e.g. college then football" value="${esc(plan)}" aria-label="Your usual day"><button type="button" class="wgo" id="usualSave">Save</button></div>`;return}
  const head=`<h3>Today's outfit</h3><p class="hint">${esc(wd)} · ${esc(plan)}${TODAY&&TODAY.d===dayKey()&&TODAY.wx?' · '+esc(TODAY.wxShort||''):''} · <button type="button" class="lnk" id="usualEdit" style="background:none;border:0;color:inherit;text-decoration:underline;padding:0;min-height:0;font-size:inherit">change</button></p>`;
  if(state==='busy'||todayBusy){el.innerHTML=head+'<p>Picking today\'s outfit…</p>';return}
- if(state==='need'){el.innerHTML=head+`<p class="hint">${hasAnyKey()?'Add at least 4 clean pieces to your closet first.':'Add a free AI key first (Key tab).'}</p>`;return}
+ if(state==='need'){el.innerHTML=head+`<p class="hint">${hasAnyKey()?'Add at least 4 clean pieces to your closet first.':'Add a free AI key first (Settings).'}</p>`;return}
  if(TODAY&&TODAY.d===dayKey()&&TODAY.o){el.innerHTML=head+(TODAY.why?`<p style="margin:0 0 10px">${esc(TODAY.why)}</p>`:'')+miniLook(TODAY.o,'today',0,['wore','up','down','ask','again']);return}
  el.innerHTML=head+`<p class="hint">${todayErr?esc(todayErr):'Not picked yet.'}</p><button type="button" class="wxBtn" id="todayGo">Pick today's outfit</button>`;
 }
@@ -1975,8 +2085,8 @@ async function makeToday(force){
  try{
   let w=null;try{w=await liveWeather(false);if(w)applyWx(w)}catch(e){}
   const wd=new Date().toLocaleDateString('en-US',{weekday:'long'});
-  let r=await sample.json(stylePrompt(`Today (${wd}), a normal day for me: ${plan}. Give me one easy, ready-to-wear outfit for the whole day.`,w?w.text:$('#wx').value,''),{modelTier:'complex',cache:false});
-  r=await checkOutfits(r,plan);
+  let r=await sample.json(stylePrompt(`Today (${wd}), a normal day for me: ${plan}. Give me one easy, ready-to-wear outfit for the whole day.`,w?w.text:$('#wx').value,''),{modelTier:'complex',cache:false,meter:'outfit'});
+  r=await checkOutfits(r,plan);twPlan.useOutfit();
   const o=(r.outfits||[]).find(x=>x.items&&x.items.length);
   if(o){TODAY={d:dayKey(),plan,o,why:'',wx:w?w.text:'',wxShort:w?w.short.replace('Live: ',''):''};lsPut(LST,TODAY);rememberOutfits([o])}
   else todayErr=(r&&r.verdict)||'Couldn\'t build an outfit for today.';
@@ -2021,7 +2131,7 @@ $('#tripForm').addEventListener('submit',async e=>{
  const t={where:$('#tripWhere').value.trim(),date:$('#tripDate').value,days:Math.max(1,Math.min(21,+$('#tripDays').value||3)),plans:[...document.querySelectorAll('#tripPlans [aria-pressed=true]')].map(b=>b.dataset.tp),carry:$('#tripCarry').checked,more:$('#tripMore').value.trim()};
  if(!t.where){st.textContent='Where are you going?';$('#tripWhere').focus();return}
  if(avail().length<4){st.textContent='Add at least 4 clean pieces to your closet first.';return}
- if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';return}
+ if(!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';return}
  btn.disabled=true;btn.textContent='Packing…';st.textContent='Checking the weather in '+t.where+'…';
  try{const wx=await tripWeather(t.where,t.date,t.days);st.textContent='Choosing what to pack…';
   const r=await sample.json(tripPrompt(t,wx),{modelTier:'complex',cache:false});
@@ -2055,7 +2165,7 @@ let shopBusy=false;
 async function shopCheck(f){if(!f||shopBusy)return;shopBusy=true;try{await shopCheckNow(f)}finally{shopBusy=false}}
 async function shopCheckNow(f){
  const st=$('#shopStatus');
- if(!hasAnyKey()){st.textContent='Add a free AI key first (Key tab).';return}
+ if(!hasAnyKey()){st.textContent='Add a free AI key first (Settings).';return}
  if(items.length<3){st.textContent='Add a few of your own clothes first so I can compare.';return}
  st.textContent='Looking at it…';$('#shopOut').innerHTML='';
  try{const bm=await loadBitmap(f);const img=await toBlob(bm,1280,.85);const th=await blobURL(await toBlob(bm,300,.75));
@@ -2107,15 +2217,29 @@ function go(v){if(!views.includes(v))v='closet';
  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  window.scrollTo(0,0)}
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
-document.getElementById('toKey').addEventListener('click',()=>{location.hash='settings'});
+
 const kb=document.getElementById('keybox');
 const hasKey=()=>!!(window.stylistHasKey&&window.stylistHasKey());
-new MutationObserver(()=>{if(kb.open&&!hasKey()&&location.hash!=='#settings')location.hash='settings'}).observe(kb,{attributes:true,attributeFilter:['open']});
-kb.addEventListener('toggle',()=>{if(!kb.open)kb.open=true});
+kb.addEventListener('toggle',()=>{if(!kb.open&&!window.TW_AI_URL)kb.open=true});
+if(window.TW_AI_URL){kb.open=false;kb.classList.add('adv');const sm=kb.querySelector('summary');if(sm&&sm.firstChild)sm.firstChild.textContent='Advanced: use your own AI key ';
+ const hn=kb.querySelector('.hint');if(hn)hn.textContent='Optional. Threadwise already includes the AI. Add your own free key only if you want to use your own limits; your key is used first.'}
+function renderAiOn(){const b=document.getElementById('aiOn');if(!window.TW_AI_URL){b.hidden=true;return}b.hidden=false;
+ b.innerHTML=window.twSignedIn&&twSignedIn()?'<b>✓ The stylist is switched on.</b><span>It\'s included with your account. Nothing to set up.</span>':'<b>Make a free account to switch on the stylist.</b><span>No setup and no keys. It takes 30 seconds.</span><button type="button" class="go" id="aiOnGo">Make my free account</button>'}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='aiOnGo'){const a=document.getElementById('acctBtn');a&&a.click()}});
+renderAiOn();window.twRenderAiOn=renderAiOn;
 document.getElementById('gsave').addEventListener('click',()=>{if(hasKey())setTimeout(()=>{kb.open=true;location.hash='closet'},300)});
 document.getElementById('demo').addEventListener('click',()=>{location.hash='closet'});
-go(hasKey()?(location.hash.slice(1)||'closet'):'settings');
-if(!hasKey())history.replaceState(null,'','#settings');
+/* start page: what's in the link, else Style once there are enough clothes, else Closet */
+function homeView(){let n=0;try{n=(JSON.parse(localStorage.getItem('closet-items-v1'))||[]).filter(i=>i&&!i.sample).length}catch(e){}return n>=5?'style':'closet'}
+const start=location.hash.slice(1);go(views.includes(start)?start:homeView());
+if(!views.includes(start))history.replaceState(null,'','#'+homeView());
+/* no AI key yet: a small reminder instead of forcing people into Settings */
+const nudge=document.getElementById('keyNudge');
+function showNudge(){nudge.hidden=hasKey()||location.hash==='#settings';if(nudge.hidden)return;
+ if(window.TW_AI_URL)nudge.innerHTML='<span><b>One step left:</b> make a free account and the stylist switches on. No setup.</span><a href="#" id="nudgeGo">Make my account</a>';
+ window.twRenderAiOn&&twRenderAiOn()}
+nudge.addEventListener('click',e=>{if(e.target.id==='nudgeGo'){e.preventDefault();const a=document.getElementById('acctBtn');a&&a.click()}});
+window.twShowNudge=showNudge;addEventListener('hashchange',showNudge);document.getElementById('gsave').addEventListener('click',()=>setTimeout(showNudge,350));showNudge();
 }
 </script>
 <div class="splash" id="splash" hidden><div><div class="landBrand splashBrand"><svg class="mk" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><g transform="translate(0 22)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M214 108c0-22 18-38 42-38s44 16 44 42c0 34-44 38-44 58v26" stroke="#d9ff3f" stroke-width="32"/><path d="M256 196 96 316h320z" stroke="#d9ff3f" stroke-width="32"/><path d="M146 386h220" stroke="#ffb4cf" stroke-width="22" stroke-linecap="butt" stroke-dasharray="28 20"/></g></svg><span>threadwise</span></div><p id="splashMsg">Loading…</p><div id="splashBtns"></div></div></div>
@@ -2138,6 +2262,8 @@ if(!hasKey())history.replaceState(null,'','#settings');
   <div class="authIn" id="authPanel">
   <h2 id="authTitle">Make your free account</h2>
   <p class="authTag">It keeps your closet, scents and outfits safe, on any phone or computer.</p>
+  <button type="button" class="gBtn" id="gGo"><svg class="gLogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continue with Google</span></button>
+  <p class="orLine"><span>or use your email</span></p>
   <div class="authTabs" role="tablist">
    <button type="button" role="tab" id="tabSignup" aria-selected="true" data-tab="signup">Sign up</button>
    <button type="button" role="tab" id="tabLogin" aria-selected="false" data-tab="login">Log in</button>
@@ -2218,12 +2344,22 @@ async function firebaseCloud(cfg){
  const [A,U,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
  const app=A.initializeApp(cfg);const auth=U.getAuth(app);const db=F.getFirestore(app);
  const ref=(uid,coll,id)=>coll?F.doc(db,'users',uid,coll,id):F.doc(db,'users',uid);
- const reauth=pass=>U.reauthenticateWithCredential(auth.currentUser,U.EmailAuthProvider.credential(auth.currentUser.email,pass));
+ const gProv=()=>{const p=new U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p};
+ const hasPass=()=>!!(auth.currentUser&&auth.currentUser.providerData.some(x=>x.providerId==='password'));
+ const reauth=pass=>hasPass()?U.reauthenticateWithCredential(auth.currentUser,U.EmailAuthProvider.credential(auth.currentUser.email,pass)):U.reauthenticateWithPopup(auth.currentUser,gProv());
+ U.getRedirectResult(auth).catch(e=>{window.twGoogleErr=e;dispatchEvent(new Event('tw-google-err'))});
  const C={
   user:()=>auth.currentUser,
   onAuth:cb=>U.onAuthStateChanged(auth,cb),
   async signUp(email,pass,name){const c=await U.createUserWithEmailAndPassword(auth,email,pass);try{await U.updateProfile(c.user,{displayName:name})}catch(e){}try{await U.sendEmailVerification(c.user)}catch(e){}return c.user},
   signIn:(e,p)=>U.signInWithEmailAndPassword(auth,e,p),
+  async google(){
+   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+   if(standalone){await U.signInWithRedirect(auth,gProv());return}
+   try{await U.signInWithPopup(auth,gProv())}
+   catch(e){if(e&&['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code)){await U.signInWithRedirect(auth,gProv());return}throw e}
+  },
+  hasPassword:hasPass,
   signOut:()=>U.signOut(auth),
   reset:e=>U.sendPasswordResetEmail(auth,e),
   verify:()=>U.sendEmailVerification(auth.currentUser),
@@ -2257,6 +2393,8 @@ function fakeCloud(){
   async signUp(email,pass,name){const s=S();if(s.users[email])throw err('auth/email-already-in-use');s.users[email]={uid:'u'+Math.random().toString(36).slice(2,9),email,pass,name};W(s);lsP('fakecloud-current',s.users[email].uid);fire()},
   async signIn(email,pass){const s=S();const u=s.users[email];if(!u||u.pass!==pass)throw err('auth/invalid-credential');lsP('fakecloud-current',u.uid);fire()},
   async signOut(){lsR('fakecloud-current');fire()},
+  async google(){const s=S(),email='google.tester@example.com';if(!s.users[email])s.users[email]={uid:'g'+Math.random().toString(36).slice(2,9),email,pass:null,name:'Sam'};W(s);lsP('fakecloud-current',s.users[email].uid);fire()},
+  hasPassword(){const s=S();const u=Object.values(s.users).find(x=>x.uid===localStorage.getItem('fakecloud-current'));return!!(u&&u.pass)},
   async reset(){},async verify(){},
   async setName(n){const s=S();const u=Object.values(s.users).find(x=>x.uid===localStorage.getItem('fakecloud-current'));u.name=n;W(s)},
   async changePassword(c,n){const s=S();const u=Object.values(s.users).find(x=>x.uid===localStorage.getItem('fakecloud-current'));if(u.pass!==c)throw err('auth/invalid-credential');u.pass=n;W(s)},
@@ -2296,11 +2434,13 @@ function collOps(name){
 }
 
 /* ---------- state ---------- */
+window.twSignedIn=()=>MODE==='user'&&!!USER;
+window.twIdToken=async()=>{try{const u=Cloud&&Cloud.user&&Cloud.user();return u&&u.getIdToken?await u.getIdToken():null}catch(e){return null}};
 let Cloud=null,USER=null,MODE='local',started=false,flushing=false,timer=null,lastSaved=0,lastSyncErr='';
 let dirty=new Set(lsJ('stylist-dirty',[]));
 const saveDirty=()=>lsP('stylist-dirty',[...dirty]);
 function setDot(s){const d=Q('#syncDot');d.className='dot '+(s||'');d.title={ok:'Saved to your account',saving:'Saving…',off:'Not saved yet (offline). It will retry.'}[s]||'Not signed in'}
-function launch(){if(started)return;started=true;startApp();renderAvatar();setTimeout(()=>window.twTour&&twTour.auto(),700)}
+function launch(){if(started)return;started=true;startApp();renderAvatar();window.twShowNudge&&twShowNudge();setTimeout(()=>window.twTour&&twTour.auto(),700)}
 
 /* ---------- upload changes ---------- */
 function mark(k){if(MODE!=='user'||!syncable(k)&&k!=='closet-ai-v1')return;dirty.add(k);saveDirty();setDot('saving');clearTimeout(timer);timer=setTimeout(flush,1200)}
@@ -2372,12 +2512,16 @@ async function pullAll(u){
 function splash(msg,btns){const s=Q('#splash');s.hidden=!msg;if(!msg)return;Q('#splashMsg').textContent=msg;Q('#splashBtns').innerHTML='';(btns||[]).forEach(([t,f])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;Q('#splashBtns').appendChild(b)})}
 
 /* ---------- auth screen ---------- */
-const AUTH_ERR={'auth/email-already-in-use':'There\'s already an account with that email. Try logging in instead.','auth/invalid-email':'That email doesn\'t look right.','auth/weak-password':'That password is too easy to guess. Use at least 8 characters with letters and numbers.',
+const AUTH_ERR={'auth/popup-closed-by-user':'','auth/cancelled-popup-request':'','auth/user-cancelled':'',
+ 'auth/account-exists-with-different-credential':'This email already has a Threadwise password. Log in with your email and password below.',
+ 'auth/unauthorized-domain':'Google sign-in isn\'t switched on for this website yet. Use your email for now.',
+ 'auth/operation-not-allowed':'Google sign-in isn\'t switched on yet. Use your email for now.',
+ 'auth/user-mismatch':'That\'s a different Google account. Pick the one you signed up with.','auth/email-already-in-use':'There\'s already an account with that email. Try logging in instead.','auth/invalid-email':'That email doesn\'t look right.','auth/weak-password':'That password is too easy to guess. Use at least 8 characters with letters and numbers.',
  'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong password.','auth/user-not-found':'No account with that email. Sign up instead?','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.',
  'auth/network-request-failed':'No internet connection. Check it and try again.','auth/operation-not-allowed':'Email sign-up isn\'t switched on in Firebase yet (Authentication > Sign-in method > Email/Password).',
  'auth/unauthorized-domain':'This web address isn\'t allowed yet. Add it in Firebase: Authentication > Settings > Authorized domains.','auth/api-key-not-valid.-please-pass-a-valid-api-key.':'The Firebase setup in this app is wrong (bad API key).',
  'auth/requires-recent-login':'For safety, log out and back in, then try again.','auth/missing-password':'Type your password.'};
-const authErr=e=>AUTH_ERR[e&&e.code]||('Something went wrong'+(e&&e.code?' ('+e.code.replace('auth/','')+')':'')+'. Try again.');
+const authErr=e=>(e&&e.code in AUTH_ERR)?AUTH_ERR[e.code]:('Something went wrong'+(e&&e.code?' ('+e.code.replace('auth/','')+')':'')+'. Try again.');
 function amsg(t,err){const m=Q('#authMsg');m.textContent=t||'';m.className='authMsg'+(err?' err':'')}
 function showTab(t,focus=true){
  Q('#authTitle').textContent={signup:'Make your free account',login:'Welcome back',reset:'Get a new password'}[t];
@@ -2389,6 +2533,9 @@ function showAuth(tab){const s=Q('#authScreen');s.hidden=false;s.classList.toggl
 function hideAuth(){Q('#authScreen').hidden=true;document.body.style.overflow=''}
 document.querySelectorAll('.authTabs [data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 Q('#toReset').addEventListener('click',()=>{Q('#rsEmail').value=Q('#liEmail').value;showTab('reset')});
+Q('#gGo').addEventListener('click',()=>{if(!Cloud)return amsg('Accounts aren\'t ready yet. Try again in a moment.',1);amsg('');
+ busy(Q('#gGo'),'Opening Google…',async()=>{try{await Cloud.google();amsg('Signed in! Loading your closet…')}catch(err){const t=authErr(err);amsg(t,!!t)}})});
+addEventListener('tw-google-err',()=>{const t=authErr(window.twGoogleErr);if(t){showAuth('login');amsg(t,1)}});
 Q('#backLogin').addEventListener('click',()=>showTab('login'));
 Q('#authClose').addEventListener('click',hideAuth);
 const toPanel=t=>{showTab(t,false);const p=Q('#authPanel');p.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});setTimeout(()=>Q(t==='login'?'#liEmail':'#suName').focus({preventScroll:true}),450)};
@@ -2396,7 +2543,7 @@ Q('#landGo').addEventListener('click',()=>toPanel('signup'));Q('#landLogin').add
 document.addEventListener('click',e=>{const b=e.target.closest('.pwShow');if(!b)return;const i=document.getElementById(b.dataset.for);const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show'});
 const okEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const okPass=p=>p.length>=8&&/[a-z]/i.test(p)&&/\d/.test(p);
-async function busy(btn,label,fn){const old=btn.textContent;btn.disabled=true;btn.textContent=label;try{await fn()}finally{btn.disabled=false;btn.textContent=old}}
+async function busy(btn,label,fn){const sp=btn.querySelector('span')||btn,old=sp.textContent;btn.disabled=true;sp.textContent=label;try{await fn()}finally{btn.disabled=false;sp.textContent=old}}
 Q('#fSignup').addEventListener('submit',e=>{e.preventDefault();
  const name=Q('#suName').value.trim(),email=Q('#suEmail').value.trim().toLowerCase(),p=Q('#suPass').value,p2=Q('#suPass2').value;
  if(!name)return amsg('What\'s your first name?',1),Q('#suName').focus();
@@ -2460,18 +2607,19 @@ function renderAcct(){
    ${USER.emailVerified===false?`<p class="hint">Your email isn't confirmed yet. <button type="button" class="linkBtn" id="aVerify" style="display:inline;margin:0;min-height:0;color:inherit">Send the confirmation email again</button></p>`:''}
    <label class="chk" style="margin-top:10px"><input type="checkbox" id="aKeys" ${syncKeysOn()?'checked':''}> <span>Keep my AI keys in my account too, so they work on all my devices. Untick to keep them only on this device.</span></label><p class="acctMsg" id="aSyncMsg"></p></div>
   <div class="acctSec"><h4>Your name</h4><div class="row"><input type="text" id="aName" maxlength="40" value="${h(USER.displayName||'')}" aria-label="Your name" autocomplete="given-name"><button type="button" class="small" id="aNameGo">Save</button></div><p class="acctMsg" id="aNameMsg"></p></div>
-  <form class="acctSec" id="aPwForm" novalidate><h4>Change password</h4>
+  ${Cloud.hasPassword&&!Cloud.hasPassword()?'<div class="acctSec"><h4>Signing in</h4><p class="hint">You sign in with Google. Your password is managed by your Google account.</p></div>':`<form class="acctSec" id="aPwForm" novalidate><h4>Change password</h4>
    <label for="aPwCur">Current password</label><input type="password" id="aPwCur" autocomplete="current-password" maxlength="128">
    <label for="aPwNew">New password</label><input type="password" id="aPwNew" autocomplete="new-password" maxlength="128"><p class="hint">At least 8 characters, with a letter and a number.</p>
-   <button type="submit" class="wide go" id="aPwGo">Change password</button><p class="acctMsg" id="aPwMsg"></p></form>
+   <button type="submit" class="wide go" id="aPwGo">Change password</button><p class="acctMsg" id="aPwMsg"></p></form>`}
   <div class="acctSec"><button type="button" class="wide go" id="aOut">Log out</button><p class="hint">Logging out removes your closet from this device. It stays safe in your account.</p></div>
   <form class="acctSec" id="aDelForm" novalidate><h4>Delete my account</h4><p class="hint">This permanently deletes your account and everything in it: clothes, photos, scents, outfits and chats. It can't be undone.</p>
-   <label for="aDelPw">Type your password to confirm</label><input type="password" id="aDelPw" autocomplete="current-password" maxlength="128">
+   ${Cloud.hasPassword&&!Cloud.hasPassword()?'<p class="hint">Google will ask you to confirm it\'s you.</p>':'<label for="aDelPw">Type your password to confirm</label><input type="password" id="aDelPw" autocomplete="current-password" maxlength="128">'}
    <button type="submit" class="wide danger" id="aDelGo">Delete my account forever</button><p class="acctMsg" id="aDelMsg"></p></form>`;
  }else if(Cloud){
   ini.textContent='?';t.textContent='Not signed in';sub.textContent='Your closet is only on this device.';
   b.innerHTML=`<div class="acctSec"><p>Make a free account to keep your closet, scents and outfits safe, and use them on any phone or computer. Everything already on this device moves into your account.</p>
-   <button type="button" class="wide go" id="aSignup">Sign up</button><button type="button" class="wide edCancel" id="aLogin">I already have an account</button></div>`;
+   <button type="button" class="wide gBtn" id="aGoogle"><svg class=\"gLogo\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><path fill=\"#FFC107\" d=\"M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z\"/><path fill=\"#FF3D00\" d=\"m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z\"/><path fill=\"#4CAF50\" d=\"M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z\"/><path fill=\"#1976D2\" d=\"M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z\"/></svg><span>Continue with Google</span></button>
+   <button type="button" class="wide go" id="aSignup">Sign up with email</button><button type="button" class="wide edCancel" id="aLogin">I already have an account</button></div>`;
  }else{
   ini.textContent='?';t.textContent='Accounts aren\'t set up yet';sub.textContent='Right now your closet is only saved on this device.';
   b.innerHTML=`<div class="acctSec"><h4>Turn on accounts (one time, free)</h4><p class="hint">Accounts use Google Firebase to keep everyone's closets safe online.</p>${SETUP}
@@ -2480,6 +2628,8 @@ function renderAcct(){
    <p class="hint">This only sets it up on this device. To set it up for every device, put it in the FIREBASE_CONFIG line inside the app file.</p></div>`;
  }
  b.insertAdjacentHTML('beforeend','<div class="acctSec"><h4>Your plan</h4><p class="hint">'+(twPlan.pro()?'You\'re on <b>Pro</b>. No limits. Thanks!':'You\'re on <b>Free</b>: '+twPlan.FREE.outfits+' outfit picks a day and '+twPlan.FREE.uploads+' uploads.')+'</p>'+(twPlan.pro()?'':'<button type="button" class="small" id="aPlans">See Pro</button>')+'</div>');
+ b.insertAdjacentHTML('beforeend','<div class="acctSec"><div class="themePick"><span class="themeLbl" id="thLbl2">Appearance</span><div class="seg" role="radiogroup" aria-labelledby="thLbl2"><button type="button" role="radio" data-theme-set="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>Auto</button><button type="button" role="radio" data-theme-set="light"><svg class="icSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light</button><button type="button" role="radio" data-theme-set="dark"><svg class="icMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Dark</button></div></div></div>');
+ window.twThemeUI&&twThemeUI();
  b.insertAdjacentHTML('beforeend','<div class="acctSec"><h4>Help</h4><div class="row"><button type="button" class="small" id="aTour">Show me around</button><button type="button" class="small" id="aGetApp">Get the app</button></div></div>');
  b.insertAdjacentHTML('beforeend',logSec());
 }
@@ -2493,6 +2643,7 @@ const amsg2=(id,t,err)=>{const m=Q(id);if(m){m.textContent=t;m.className='acctMs
 Q('#acctBody').addEventListener('click',async e=>{
  const id=e.target.id;
  if(id==='aSignup'||id==='aLogin'){closeAcct();showAuth(id==='aSignup'?'signup':'login')}
+ if(e.target.closest('#aGoogle')){const g=e.target.closest('#aGoogle');busy(g,'Opening Google…',async()=>{try{await Cloud.google()}catch(err){const t=authErr(err);if(t){closeAcct();showAuth('signup');amsg(t,1)}}})}
  if(id==='aTour'){closeAcct();window.twTour&&twTour.start()}
  if(id==='aGetApp'){closeAcct();location.hash='install'}
  if(id==='aPlans'){closeAcct();location.hash='plans'}
@@ -2513,9 +2664,9 @@ Q('#acctBody').addEventListener('submit',async e=>{
  if(e.target.id==='aPwForm'){const c=Q('#aPwCur').value,n=Q('#aPwNew').value;
   if(!c)return amsg2('#aPwMsg','Type your current password.',1);if(!okPass(n))return amsg2('#aPwMsg','New password: at least 8 characters, with a letter and a number.',1);
   await busy(Q('#aPwGo'),'Changing…',async()=>{try{await Cloud.changePassword(c,n);Q('#aPwCur').value='';Q('#aPwNew').value='';amsg2('#aPwMsg','Password changed.')}catch(err){amsg2('#aPwMsg',/invalid-credential|wrong-password/.test(err&&err.code)?'Your current password is wrong.':authErr(err),1)}})}
- if(e.target.id==='aDelForm'){const p=Q('#aDelPw').value;if(!p)return amsg2('#aDelMsg','Type your password to confirm.',1);
+ if(e.target.id==='aDelForm'){const pw=Q('#aDelPw'),p=pw?pw.value:'';if(pw&&!p)return amsg2('#aDelMsg','Type your password to confirm.',1);
   if(!confirm('Delete your account and everything in it forever? This can\'t be undone.'))return;
-  await busy(Q('#aDelGo'),'Deleting…',async()=>{try{MODE='leaving';await Cloud.deleteAccount(p);clearLocal();location.reload()}catch(err){MODE='user';amsg2('#aDelMsg',/invalid-credential|wrong-password/.test(err&&err.code)?'That password is wrong.':authErr(err),1)}})}
+  await busy(Q('#aDelGo'),'Deleting…',async()=>{try{MODE='leaving';await Cloud.deleteAccount(p);clearLocal();location.reload()}catch(err){MODE='user';const t=/invalid-credential|wrong-password/.test(err&&err.code)?'That password is wrong.':authErr(err);if(t)amsg2('#aDelMsg',t,1)}})}
 });
 
 /* ---------- start ---------- */
@@ -2605,7 +2756,7 @@ const DONE='closet-tour-v1';
 const hasKey=()=>!!(window.stylistHasKey&&window.stylistHasKey());
 const S=[
  {t:'Welcome to Threadwise',x:'Your own stylist, built from the clothes you already own. This tour shows you everything in about a minute. You can replay it any time from Settings.'},
- {v:'settings',el:'#keybox',t:'First, switch on the AI',x:()=>hasKey()?'Your AI key is saved, so you\'re ready to go. You can change or add keys here any time.':'Threadwise uses a free AI service to read your photos and pick outfits. Get a free Google Gemini key at <b>aistudio.google.com/apikey</b>, paste it here and tap <b>Save keys</b>. It takes about a minute.'},
+ {v:'settings',el:()=>window.TW_AI_URL?'#aiOn':'#keybox',t:'First, switch on the AI',x:()=>window.TW_AI_URL?(hasKey()?'The stylist is switched on and included with your account. Nothing to set up. You can add your own AI key under Advanced if you ever want to.':'The stylist switches on as soon as you make a free account. No setup and no keys.'):hasKey()?'Your AI key is saved, so you\'re ready to go. You can change or add keys here any time.':'Threadwise uses a free AI service to read your photos and pick outfits. Get a free Google Gemini key at <b>aistudio.google.com/apikey</b>, paste it here and tap <b>Save keys</b>. It takes about a minute.'},
  {v:'closet',el:'#drop',t:'Add your clothes',x:'Snap each piece on a bed or the floor, or pick photos from your gallery. Threadwise names it, finds the colour and sorts it for you. Add at least 5 pieces for good outfits.'},
  {v:'closet',el:'#sidesOpen',t:'Front and back',x:'Got a hoodie with a print on the back? Add both sides as one piece here.'},
  {v:'closet',el:'#filters',t:'Your wardrobe',x:'Everything you add shows up below. Tap a piece to fix its name or colour, add a note like "a bit tight", or mark it as in the wash so it\'s skipped for a few days.'},
@@ -2703,6 +2854,22 @@ document.addEventListener('click',e=>{
   location.href=twPlan.CHECKOUT+(twPlan.CHECKOUT.includes('?')?'&':'?')+'client_reference_id='+encodeURIComponent(uid);
  }
 });
+})();
+</script>
+<script>
+/* ================= light / dark switch ================= */
+(function(){
+function ui(){
+ const cur=twTheme.get(),dark=twTheme.dark();
+ document.querySelectorAll('[data-theme-set]').forEach(b=>{const on=b.dataset.themeSet===cur;b.setAttribute('aria-checked',on?'true':'false');b.classList.toggle('on',on)});
+ const t=document.getElementById('themeBtn');if(t){t.classList.toggle('isDark',dark);t.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}
+}
+window.twThemeUI=ui;
+document.addEventListener('click',e=>{
+ const s=e.target.closest('[data-theme-set]');if(s){twTheme.set(s.dataset.themeSet);return}
+ if(e.target.closest('#themeBtn'))twTheme.set(twTheme.dark()?'light':'dark');
+});
+addEventListener('tw-theme',ui);ui();
 })();
 </script>
 </body>
